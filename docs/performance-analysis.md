@@ -83,3 +83,10 @@ No studio recordings were analysed; acoustic and polyphonic claims remain untest
 Real-time streaming feedback, note-level audio transcription, guitar chord
 recognition, drum hit classification, validated intonation scoring, mock-exam scoring,
 and per-instrument calibration. Practice comparisons now appear on the Progress page for the latest 20 attempts, grouped by exercise and stored input category. Results below 70% stored confidence and records without valid note accuracy are excluded. MIDI, computer keyboard and on-screen keyboard currently share one category. The comparison reports the latest and previous qualifying note-accuracy percentages; it is not an exam mark or an overall measure of musicianship. Timing and duration trends are not yet compared.
+
+
+## Live local microphone monitor
+
+The studio can explicitly request microphone permission to monitor one note at a time in the browser. It displays estimated frequency, nearest note, detector confidence and a coarse observed held duration, with a configurable RMS noise gate and quiet-room gate calibration. A stable-frame tracker filters brief changes and ends notes after silence. Raw monitor audio stays local; the monitor does not submit events to the performance scoring engine. This is experimental and has only synthetic-signal tests: latency, onset/offset accuracy, repeated-note separation and noise robustness have not been measured on hardware. This monitor is separate from the existing opt-in recorded-audio analysis endpoint, which receives the recording's PCM for analysis.
+
+Virtual on-screen and computer keys play local synthesised tones; these are not sampled or realistic piano recordings. Reference transport supports adjustable playback tempo, synthesised tones, optional four-beat count-in and a metronome during reference playback. It does not change the score used by the analyser. Step-by-step guidance supports individual notes and grouped MIDI chords; it is not an independent exam simulation.

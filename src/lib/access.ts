@@ -119,7 +119,7 @@ export function evaluateExerciseAccess(
     }
     return { allowed: true, reason: "ok", showPaywall: false };
   }
-  if (!course) {
+  if (!course || !exercise.courseId || course.id !== exercise.courseId) {
     return { allowed: false, reason: "not_published", showPaywall: false };
   }
   return evaluateCourseAccess(ctx, course);

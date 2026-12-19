@@ -67,7 +67,7 @@ export async function POST(request: Request) {
   const freePracticeEnabled = await isFlagEnabled(await getDb(), FLAG_KEYS.freePractice);
   const access = evaluateExerciseAccess(
     ctx,
-    { courseId: exercise.courseId, requirementId: null },
+    { courseId: exercise.courseId, requirementId: exercise.requirementId },
     course,
     { freePracticeEnabled },
   );

@@ -1,0 +1,9 @@
+# Official source check — 19 December 2026
+
+These are research references for reviewers, not an approval to publish a pathway or protected score.
+
+- Trinity College London, [Piano Syllabus, digital and face-to-face assessment](https://www.trinitycollege.com/resource?id=9079): title page identifies graded exams from 2023; the online edition is dated February 2026 (PDF pages 1–2). The Grade 1 technical-work pathway appears on printed pages 31–32 and the Grade 1 face-to-face material on printed pages 100–102. The existence of these sections and their page references was checked; individual application requirements, editions, current repertoire, rights and full course coverage still need independent educator review. The source PDF and protected repertoire are not redistributed by this milestone.
+- Trinity College London, [Electronic Keyboard & Organ](https://www.trinitycollege.com/qualifications/music/grade-exams/electronic-keyboard-organ): the official overview identifies the syllabus from 2019 and links to the syllabus. Its linked PDF could not be opened through the research tool during this check. Treat individual electronic-keyboard requirements and page references as pending source verification.
+- Trinity College London, [Piano and other keyboard instruments source index](https://support.trinitycollege.com/support/solutions/articles/202000097694-piano-and-other-keyboard-instruments-syllabus-and-repertoire-lists) distinguishes the applicable syllabus links by qualification and instrument; do not reuse one universal exam structure.
+
+Do not mark an edition, requirement or course approved based solely on this note. Verify the currently applicable official document and local/regional changes, record page references, complete the existing educator and content-rights workflow, and enforce paid access before publishing qualification-specific learning resources.

@@ -2,24 +2,21 @@ import Link from "next/link";
 import { PracticeStudio } from "@/components/practice-studio";
 import { getDb } from "@/db/client";
 import { FLAG_KEYS, isFlagEnabled } from "@/lib/features";
-import { listAttempts, listExercises } from "@/server/practice";
+import { listAttempts, listAccessibleExercises } from "@/server/practice";
+import { getAccessContext } from "@/server/access";
 import { requireUser } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function PracticePage() {
   const user = await requireUser("/app/practice");
-  const [allExercises, attempts, freePracticeEnabled] = await Promise.all([
-    listExercises(),
+  const [ctx, attempts, freePracticeEnabled] = await Promise.all([
+    getAccessContext(user),
     listAttempts(user.id, 6),
     isFlagEnabled(await getDb(), FLAG_KEYS.freePractice),
   ]);
-
-  // The general (non-Trinity) practice experience is the only part the operator
-  // flag controls; syllabus-linked exercises always follow the course gate.
-  const exercises = freePracticeEnabled
-    ? allExercises
-    : allExercises.filter((exercise) => exercise.courseId !== null);
+  // Filter on the server before passing exercise references to the client component.
+  const exercises = await listAccessibleExercises(ctx, freePracticeEnabled);
 
   const studioExercises = exercises.map((exercise) => ({
     id: exercise.id,

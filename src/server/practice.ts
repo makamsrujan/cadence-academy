@@ -11,6 +11,7 @@ import {
   levels,
 } from "@/db/schema";
 import type { AnalysisResult, AnalysisProfile, NoteEvent, ReferenceScore } from "@/lib/music/types";
+import { evaluateExerciseAccess, type AccessContext, type CourseRef } from "@/lib/access";
 import { analyzeAudioAttempt, analyzeMidiAttempt } from "@/lib/music";
 import { toReferenceScore } from "@/lib/music/score";
 
@@ -20,6 +21,8 @@ export type ExerciseRow = {
   instrumentName: string | null;
   levelName: string | null;
   courseId: string | null;
+  requirementId: string | null;
+  course: CourseRef | null;
   courseSlug: string | null;
   analysisProfile: string;
   reference: ReferenceScore;
@@ -35,6 +38,8 @@ export async function listExercises(): Promise<ExerciseRow[]> {
       instrumentName: instruments.name,
       levelName: levels.name,
       courseId: practiceExercises.courseId,
+      requirementId: practiceExercises.requirementId,
+      course: { id: courses.id, familyId: courses.familyId, instrumentId: courses.instrumentId, levelId: courses.levelId, status: courses.status },
       courseSlug: courses.slug,
       analysisProfile: practiceExercises.analysisProfile,
       reference: practiceExercises.reference,
@@ -47,6 +52,11 @@ export async function listExercises(): Promise<ExerciseRow[]> {
     .where(eq(practiceExercises.status, "published"))
     .orderBy(desc(practiceExercises.createdAt));
   return rows.map((row) => ({ ...row, reference: toReferenceScore(row.reference) }));
+}
+
+export async function listAccessibleExercises(ctx: AccessContext, freePracticeEnabled: boolean): Promise<ExerciseRow[]> {
+  const all = await listExercises();
+  return all.filter((exercise) => evaluateExerciseAccess(ctx, exercise, exercise.course, { freePracticeEnabled }).allowed);
 }
 
 export async function getExercise(id: string): Promise<ExerciseRow | null> {

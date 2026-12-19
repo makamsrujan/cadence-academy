@@ -181,3 +181,12 @@ describe("practice exercise access", () => {
     ).toBe(true);
   });
 });
+
+describe("exercise scope protection", () => {
+  it("rejects a syllabus requirement without a course, including for free users", () => {
+    expect(evaluateExerciseAccess(ctx({ subscription: null }), { courseId: null, requirementId: "req-1" }, null)).toMatchObject({ allowed: false, reason: "not_published" });
+  });
+  it("rejects a course reference that does not belong to the exercise", () => {
+    expect(evaluateExerciseAccess(ctx(), { courseId: "other-course", requirementId: "req-1" }, course).allowed).toBe(false);
+  });
+});

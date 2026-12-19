@@ -129,3 +129,9 @@ clipped page heading on `/admin/courses`; truncated verification input placehold
 ## Practice comparisons
 
 The Progress page compares note accuracy from qualifying saved attempts for the same exercise and stored input category, within the latest 20 attempts. The feature excludes confidence below 70%, absent or invalid metrics, and deleted exercises. MIDI and virtual-keyboard input share the same stored category. Automated tests cover grouping, ordering, filtering and declining scores. A local browser check used a separate disposable database and verified that a lower-confidence attempt was excluded and a qualifying saved attempt appeared.
+
+## Live practice and entitlement milestone — 19 December 2026
+
+`tests/live-pitch.test.ts` uses generated reference sine waves (C4, E4, A4), silence, low-amplitude signals and deterministic frame sequences; it is not a physical-microphone accuracy benchmark. `tests/guided.test.ts` covers wrong notes, repeated notes and chord progression. `tests/practice-transport.test.ts` verifies tempo scaling, count-in and invalid tempo. `tests/practice-access-integration.test.ts` applies real migrations to isolated in-memory PGlite and checks the server exercise list and both analysis APIs with general, paid and requirement-only exercises.
+
+Manual browser checks used an isolated local test account/database: reference transport at 80 BPM with count-in and metronome started and stopped; step guidance rejected a wrong note and advanced on the correct note; the studio was inspected at a 390px viewport. Microphone permission, audio playback fidelity and physical MIDI/microphone devices were not exercised. No hardware-based accuracy, false-positive, onset, duration or latency results are claimed.

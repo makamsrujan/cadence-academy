@@ -23,9 +23,9 @@ export default async function HomePage() {
               to the standard you are aiming for.
             </h1>
             <p className="lede" style={{ marginTop: "1.25rem" }}>
-              A complete, syllabus-mapped course for your exact qualification, instrument and
-              grade: AI-led lessons, a tutor that knows the syllabus, listening-based practice
-              feedback, and unofficial mock examinations that show you what to fix next.
+              Practise music with original exercises and note-by-note feedback. We are building
+              structured qualification pathways, with verified sources and reviewed lessons, one
+              pathway at a time.
             </p>
             <div className="hero-actions">
               <Link href="/register" className="btn">
@@ -52,18 +52,18 @@ export default async function HomePage() {
             </div>
             <div>
               <div className="numbered">02</div>
-              <h3>Study with a tutor that has the syllabus</h3>
+              <h3>Learn with a structured pathway</h3>
               <p className="small muted">
-                Every lesson is mapped to a specific syllabus requirement, so explanations,
-                demonstrations and practice tasks stay inside the official scope.
+                Qualification-specific courses and tutor content require source and educational
+                review before publication. Availability depends on the pathway.
               </p>
             </div>
             <div>
               <div className="numbered">03</div>
               <h3>Play, and be told what changed</h3>
               <p className="small muted">
-                MIDI or microphone input, note and rhythm comparison against the exercise, and
-                feedback that names the bar, the beat and the fix.
+                Try original exercises with MIDI or a virtual keyboard and review note and
+                timing feedback. The microphone monitor is experimental and monophonic.
               </p>
             </div>
           </aside>
@@ -98,10 +98,9 @@ export default async function HomePage() {
           ))}
         </div>
         <div className="notice" style={{ marginTop: "2rem" }}>
-          <strong>Catalogue integrity:</strong> every qualification, instrument grouping and
-          syllabus document on this platform links to the official Trinity source it came from.
-          Courses are only marked syllabus-complete after each mandatory requirement has a
-          published, reviewed lesson.
+          <strong>About the catalogue:</strong> catalogue entries are not a claim that a complete
+          course is available. Course publication depends on official source verification, review
+          and complete coverage.
         </div>
       </section>
 
@@ -115,10 +114,9 @@ export default async function HomePage() {
               Feedback that names the note, not just the score
             </h2>
             <p style={{ color: "rgba(247,242,232,0.78)", marginTop: "1rem" }}>
-              “Bar 2, beat 3: played F instead of F sharp. Loop that bar hands separately at 70%
-              tempo, then rejoin the phrase.” That is the level of detail the practice studio aims
-              for - and where the signal is not good enough, it says so rather than inventing a
-              mistake.
+              The practice studio compares captured notes with an exercise and can report missed
+              notes, pitch and timing. Low-confidence results are identified, and the live microphone
+              monitor does not score your performance.
             </p>
             <p className="small" style={{ color: "rgba(247,242,232,0.6)" }}>
               Piano and keyboards use MIDI where available. Monophonic instruments use pitch and
@@ -131,10 +129,10 @@ export default async function HomePage() {
           <div className="grid" style={{ gap: "1rem" }}>
             <div className="card" style={{ background: "rgba(247,242,232,0.06)", borderColor: "rgba(247,242,232,0.2)", color: "var(--paper)" }}>
               <div className="badge" style={{ color: "var(--brass-light)", borderColor: "rgba(216,178,100,0.4)" }}>
-                Detected
+                Practice feedback
               </div>
               <p className="small" style={{ margin: "0.7rem 0 0" }}>
-                4 notes missed · 2 wrong pitches · timing within 38 ms on 82% of notes
+                Review matched, missed and extra notes, timing and duration when supported.
               </p>
             </div>
             <div className="card" style={{ background: "rgba(247,242,232,0.06)", borderColor: "rgba(247,242,232,0.2)", color: "var(--paper)" }}>
@@ -142,7 +140,7 @@ export default async function HomePage() {
                 Next step
               </div>
               <p className="small" style={{ margin: "0.7rem 0 0" }}>
-                Practise bar 5 with the metronome at 63 BPM, then play the whole phrase twice.
+                Use the feedback to choose what to practise again.
               </p>
             </div>
           </div>
@@ -153,11 +151,11 @@ export default async function HomePage() {
         <div className="split">
           <div>
             <div className="eyebrow">Membership</div>
-            <h2 style={{ marginTop: "0.5rem" }}>One subscription, the whole academy</h2>
+            <h2 style={{ marginTop: "0.5rem" }}>Membership for structured learning</h2>
             <p className="lede" style={{ marginTop: "1rem" }}>
-              Premium membership covers the courses, the AI tutor, the practice studio, the
-              grade-specific resource library and unofficial mock examinations. General practice
-              remains available without a Trinity course entitlement.
+              Eligible paid membership is intended to unlock available qualification courses,
+              teaching resources and unofficial assessments. General practice remains available
+              without a Trinity course entitlement.
             </p>
             <Link href="/pricing" className="btn ghost" style={{ marginTop: "0.5rem" }}>
               Compare plans
@@ -176,13 +174,13 @@ export default async function HomePage() {
                     </div>
                   </div>
                   <div className="display" style={{ fontSize: "1.4rem" }}>
-                    {money(plan.amountCents, plan.currency)}
+                    {process.env.PUBLIC_PRICING_APPROVED === "true" ? money(plan.amountCents, plan.currency) : "Price pending"}
                   </div>
                 </div>
               ))}
             </div>
             <p className="small muted" style={{ marginTop: "1rem", marginBottom: 0 }}>
-              Prices are managed in the platform administration and may vary by region and tax.
+              {process.env.PUBLIC_PRICING_APPROVED === "true" ? "Prices may vary by region and tax." : "Subscription pricing is being finalised."}
             </p>
           </div>
         </div>

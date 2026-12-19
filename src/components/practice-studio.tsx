@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { decodeLiveMidi } from "@/lib/music/live-midi";
+import { LivePitchMonitor } from "@/components/live-pitch-monitor";
+import { PracticeTransport } from "@/components/practice-transport";
+import { advanceGuided, groupGuidedNotes, startGuided, type GuidedGroup, type GuidedState } from "@/lib/music/guided";
 
 type NoteEvent = { pitch: number; startMs: number; durationMs: number; velocity?: number };
 
@@ -117,6 +120,11 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
   const [lastPitch, setLastPitch] = useState<number | null>(null);
   const [followKeys, setFollowKeys] = useState(true);
   const [sustainOn, setSustainOn] = useState(false);
+  const [guided, setGuided] = useState(false);
+  const [guide, setGuide] = useState<GuidedState>({ index: 0, remaining: [], wrong: null });
+  const guideModeRef = useRef(false);
+  const guideGroups = useRef<GuidedGroup[]>([]);
+  const guideRef = useRef<GuidedState>({ index: 0, remaining: [], wrong: null });
 
   const startRef = useRef<number>(0);
   const openNotes = useRef<Map<string, { pitch: number; startMs: number; velocity?: number }>>(new Map());
@@ -130,6 +138,7 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
   const chunks = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const virtualVoices = useRef<Map<string, { tone: OscillatorNode; gain: GainNode }>>(new Map());
 
   const exercise = exercises.find((item) => item.id === selectedId) ?? exercises[0];
   const totalMs = useMemo(() => {
@@ -141,7 +150,11 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
   }, [exercise]);
 
   useEffect(() => {
+    silenceVirtualVoices();
     setCaptured([]);
+    guideGroups.current = groupGuidedNotes(exercise?.reference.notes ?? []);
+    guideRef.current = startGuided(guideGroups.current);
+    setGuide(guideRef.current);
     openNotes.current.clear();
     setActivePitches([]);
     pedals.current = [];
@@ -160,17 +173,52 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
     setActivePitches([...new Set([...openNotes.current.values()].map((note) => note.pitch))]);
   }
 
+  function stopVirtualVoice(id: string) {
+    const voice = virtualVoices.current.get(id);
+    if (!voice) return;
+    virtualVoices.current.delete(id);
+    const now = voice.gain.context.currentTime;
+    voice.gain.gain.cancelScheduledValues(now);
+    voice.gain.gain.setTargetAtTime(0.0001, now, 0.01);
+    try { voice.tone.stop(now + 0.06); } catch { /* already stopped */ }
+  }
+
+  function silenceVirtualVoices() {
+    for (const id of virtualVoices.current.keys()) stopVirtualVoice(id);
+  }
+
+  function startVirtualVoice(pitch: number, id: string) {
+    try {
+      const audio = audioContextRef.current ?? new AudioContext();
+      audioContextRef.current = audio;
+      void audio.resume().catch(() => setError("Browser audio could not be started."));
+      const tone = audio.createOscillator(), gain = audio.createGain();
+      tone.type = "triangle"; tone.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
+      gain.gain.setValueAtTime(0.0001, audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.08, audio.currentTime + 0.01);
+      tone.connect(gain).connect(audio.destination);
+      tone.onended = () => { tone.disconnect(); gain.disconnect(); };
+      virtualVoices.current.set(id, { tone, gain }); tone.start();
+    } catch { setError("Browser audio is unavailable; notes can still be captured."); }
+  }
+
   function registerNoteOn(pitch: number, id: string, velocity?: number) {
     if (openNotes.current.has(id)) return;
     const now = performance.now();
     if (startRef.current === 0) startRef.current = now;
     openNotes.current.set(id, { pitch, startMs: now - startRef.current, velocity });
+    if (id.startsWith("screen:") || id.startsWith("computer:")) startVirtualVoice(pitch, id);
     updateActiveKeys();
     setLastPitch(pitch);
+    if (guideModeRef.current) {
+      guideRef.current = advanceGuided(guideGroups.current, guideRef.current, pitch);
+      setGuide(guideRef.current);
+    }
     setStatus(null);
   }
 
   function registerNoteOff(id: string) {
+    stopVirtualVoice(id);
     const note = openNotes.current.get(id);
     if (!note) return;
     openNotes.current.delete(id);
@@ -237,6 +285,9 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
       access.onstatechange = null;
       access.inputs.forEach((input) => { input.onmidimessage = null; });
     }
+    silenceVirtualVoices();
+    if (audioContextRef.current) void audioContextRef.current.close();
+    audioContextRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -249,29 +300,6 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
     }
   }, [lastPitch, followKeys, mode]);
 
-  function playReference() {
-    if (!exercise) return;
-    const context = audioContextRef.current ?? new AudioContext();
-    audioContextRef.current = context;
-    void context.resume();
-    const master = context.createGain();
-    master.gain.value = 0.18;
-    master.connect(context.destination);
-    const startAt = context.currentTime + 0.1;
-    exercise.reference.notes.forEach((note) => {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "triangle";
-      oscillator.frequency.value = 440 * 2 ** ((note.pitch - 69) / 12);
-      gain.gain.setValueAtTime(0.0001, startAt + note.startMs / 1000);
-      gain.gain.exponentialRampToValueAtTime(0.6, startAt + note.startMs / 1000 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + (note.startMs + note.durationMs) / 1000);
-      oscillator.connect(gain);
-      gain.connect(master);
-      oscillator.start(startAt + note.startMs / 1000);
-      oscillator.stop(startAt + (note.startMs + note.durationMs) / 1000 + 0.05);
-    });
-  }
 
   async function startAudio() {
     if (!consent) {
@@ -407,14 +435,13 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
                 ))}
               </select>
             )}
-            <button type="button" className="btn small ghost" onClick={playReference}>
-              Play reference
-            </button>
+
           </div>
         </div>
         <div className="piano-roll" style={{ marginTop: "1rem" }}>
           <ScoreRibbon notes={exercise.reference.notes} totalMs={totalMs} />
         </div>
+        <PracticeTransport notes={exercise.reference.notes} originalBpm={exercise.reference.tempoBpm} exerciseId={exercise.id} />
       </div>
 
       <div className="studio">
@@ -430,7 +457,7 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
             <button
               type="button"
               className={`btn small ${mode === "audio" ? "" : "ghost"}`}
-              onClick={() => { modeRef.current = "audio"; openNotes.current.clear(); updateActiveKeys(); pedalChannels.current.clear(); setSustainOn(false); setMode("audio"); }}
+              onClick={() => { modeRef.current = "audio"; silenceVirtualVoices(); openNotes.current.clear(); updateActiveKeys(); pedalChannels.current.clear(); setSustainOn(false); setMode("audio"); }}
               disabled={!audioSupported}
               title={audioSupported ? undefined : "MIDI is the reliable input for piano and keyboards."}
             >
@@ -453,7 +480,10 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
                   type="button"
                   className="btn small ghost"
                   onClick={() => {
+                    silenceVirtualVoices();
                     setCaptured([]);
+                    guideRef.current = startGuided(guideGroups.current);
+                    setGuide(guideRef.current);
                     openNotes.current.clear();
                     setActivePitches([]);
                     pedals.current = [];
@@ -466,6 +496,15 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
                 </button>
                 <span className="badge">{captured.length} notes captured</span>
               </div>
+              <label className="check" style={{ marginTop: ".8rem" }}>
+                <input type="checkbox" checked={guided} disabled={captured.length > 0 || activePitches.length > 0} onChange={(event) => {
+                  guideModeRef.current = event.target.checked;
+                  setGuided(event.target.checked);
+                  guideRef.current = startGuided(guideGroups.current);
+                  setGuide(guideRef.current);
+                }} /> Step-by-step guidance
+              </label>
+              {guided && <p className="small" role="status">{guide.index >= guideGroups.current.length ? "Sequence complete. Release the keys, then analyse your attempt." : guide.wrong !== null ? `Try ${guide.remaining.map(noteName).join(" + ")}.` : `Next: ${guide.remaining.map(noteName).join(" + ")} · ${guide.index} of ${guideGroups.current.length} events completed`}</p>}
               {midiDevices.length > 0 && (
                 <label className="label" style={{ display: "block", marginTop: "0.8rem" }}>
                   MIDI input
@@ -488,7 +527,7 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
                     const black = pitch < 127 && [1, 3, 6, 8, 10].includes((pitch + 1) % 12);
                     const key = (value: number, isBlack: boolean) => (
                       <button type="button" data-pitch={value} aria-label={noteName(value)} title={noteName(value)}
-                        className={`live-piano-key ${isBlack ? "black" : "white"}${activePitches.includes(value) ? " active" : ""}`}
+                        className={`live-piano-key ${isBlack ? "black" : "white"}${guided && guide.remaining.includes(value) ? " expected" : ""}${activePitches.includes(value) ? " active" : ""}`}
                         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); registerNoteOn(value, `screen:${value}`); }}
                         onPointerUp={() => registerNoteOff(`screen:${value}`)}
                         onPointerCancel={() => registerNoteOff(`screen:${value}`)}
@@ -502,7 +541,7 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
                 </div>
               </div>
               <div className="live-piano-footer"><span>{lastPitch === null ? "Play a key to begin" : `Last note: ${noteName(lastPitch)} · MIDI ${lastPitch}`}</span><span>Sustain pedal: {sustainOn ? "on" : "off"}</span></div>
-              <p className="small muted">The display shows physically held keys. MIDI notes and pedal are captured for this attempt; pedal use is not graded.</p>
+              <p className="small muted">The display shows held keys. Virtual keys use a synthesised tone; MIDI notes and pedal are captured for this attempt, but pedal use is not graded.</p>
               <div
                 className="card flat"
                 tabIndex={0}
@@ -564,6 +603,7 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
             </>
           )}
 
+          <LivePitchMonitor />
           {status && <p className="small" style={{ marginTop: "0.75rem", marginBottom: 0 }}>{status}</p>}
           {error && <div className="alert" style={{ marginTop: "0.9rem", marginBottom: 0 }} role="alert">{error}</div>}
         </div>

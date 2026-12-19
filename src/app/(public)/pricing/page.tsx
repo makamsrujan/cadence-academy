@@ -16,6 +16,7 @@ export default async function PricingPage() {
   const db = await getDb();
   const [plans, flags] = await Promise.all([listPublishedPlans(), getFlags(db)]);
   const billingReady = isBillingConfigured();
+  const pricesApproved = process.env.PUBLIC_PRICING_APPROVED === "true";
 
   return (
     <div className="shell" style={{ paddingBlock: "3rem 4rem" }}>
@@ -35,15 +36,12 @@ export default async function PricingPage() {
               <span className="badge brass">{plan.interval === "month" ? "Monthly" : "Annual"}</span>
             </div>
             <div className="display" style={{ fontSize: "2.6rem", margin: "1rem 0 0.25rem" }}>
-              {money(plan.amountCents, plan.currency)}
-              <span className="small muted" style={{ fontFamily: "var(--font-ui)" }}>
-                {" "}
-                / {plan.interval}
-              </span>
+              {pricesApproved ? money(plan.amountCents, plan.currency) : "Price pending"}
+              {pricesApproved && <span className="small muted" style={{ fontFamily: "var(--font-ui)" }}> / {plan.interval}</span>}
             </div>
-            <p className="small muted">{plan.description}</p>
+            <p className="small muted">{pricesApproved ? plan.description : "Pricing and eligible published content are being prepared."}</p>
             <ul style={{ paddingLeft: "1.1rem", fontSize: "0.9rem", flex: 1 }}>
-              {(plan.features ?? []).map((feature) => (
+              {(pricesApproved ? (plan.features ?? []) : []).map((feature) => (
                 <li key={feature} style={{ marginBottom: "0.35rem" }}>
                   {feature}
                 </li>

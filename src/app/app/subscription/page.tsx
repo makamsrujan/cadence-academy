@@ -186,11 +186,11 @@ export default async function SubscriptionPage({
                 <div className="spread">
                   <strong>{plan.name}</strong>
                   <span className={active ? "badge ok" : "badge"}>
-                    {(plan.amountCents / 100).toFixed(2)} {plan.currency}
+                    {process.env.PUBLIC_PRICING_APPROVED === "true" ? `${(plan.amountCents / 100).toFixed(2)} ${plan.currency}` : "Price pending"}
                   </span>
                 </div>
                 <p className="small muted" style={{ margin: "0.35rem 0 0.75rem" }}>
-                  {plan.description ?? `Billed ${plan.interval === "year" ? "annually" : "monthly"}.`}
+                  {process.env.PUBLIC_PRICING_APPROVED === "true" ? (plan.description ?? `Billed ${plan.interval === "year" ? "annually" : "monthly"}.`) : "Subscription pricing and eligible content are being prepared."}
                 </p>
                 <button className="btn small" type="submit" disabled={!billingReady}>
                   {billingReady ? "Choose this plan" : "Payments not configured"}
