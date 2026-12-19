@@ -17,6 +17,7 @@ import {
   qualificationFamilies,
 } from "@/db/schema";
 import { requireUser } from "@/server/session";
+import { comparePracticeAttempts } from "@/lib/practice/analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,8 @@ export default async function ProgressPage() {
         id: practiceSessions.id,
         startedAt: practiceSessions.startedAt,
         source: practiceSessions.source,
+        exerciseId: practiceSessions.exerciseId,
+        metrics: analysisResults.metrics,
         exerciseTitle: practiceExercises.title,
         summary: analysisResults.summary,
         confidence: analysisResults.confidence,
@@ -95,11 +98,11 @@ export default async function ProgressPage() {
   ]);
 
   const completed = progress.filter((row) => row.state === "completed").length;
-  const averageConfidence = attempts.length
-    ? Math.round(
-        (attempts.reduce((sum, row) => sum + Number(row.confidence ?? 0), 0) / attempts.length) * 100,
-      )
+  const confidences = attempts.map((row) => row.confidence === null ? NaN : Number(row.confidence)).filter((value) => Number.isFinite(value) && value >= 0 && value <= 1);
+  const averageConfidence = confidences.length
+    ? Math.round((confidences.reduce((sum, value) => sum + value, 0) / confidences.length) * 100)
     : null;
+  const comparisons = comparePracticeAttempts(attempts);
 
   return (
     <>
@@ -112,18 +115,18 @@ export default async function ProgressPage() {
 
       <div className="grid cols-3">
         <div className="card flat">
-          <div className="eyebrow">Lessons completed</div>
+          <div className="eyebrow">Completed in recent lessons</div>
           <div className="numbered">{completed}</div>
         </div>
         <div className="card flat">
-          <div className="eyebrow">Practice attempts</div>
+          <div className="eyebrow">Recent practice attempts</div>
           <div className="numbered">{attempts.length}</div>
         </div>
         <div className="card flat">
           <div className="eyebrow">Average signal confidence</div>
           <div className="numbered">{averageConfidence === null ? "-" : `${averageConfidence}%`}</div>
           <p className="small muted" style={{ marginBottom: 0 }}>
-            Confidence describes how reliable the recording was, not how good the performance was.
+            Based on available confidence values from the latest 20 attempts. Confidence describes how reliable the recording was, not how good the performance was.
           </p>
         </div>
       </div>
@@ -162,6 +165,27 @@ export default async function ProgressPage() {
               ))}
             </tbody>
           </table>
+        )}
+      </section>
+
+      <section style={{ marginTop: "2rem" }}>
+        <h2 style={{ fontSize: "1.3rem" }}>Practice comparisons</h2>
+        <p className="small muted">From your latest 20 attempts. Comparisons use the same exercise and recorded input category, and include results with at least 70% signal confidence. MIDI, computer and on-screen keyboard attempts share one category. Note accuracy is application feedback, not an examination mark or a measure of overall musicianship.</p>
+        {comparisons.length === 0 ? (
+          <p className="small muted">No comparable note-accuracy results yet. Complete a practice attempt to start tracking.</p>
+        ) : (
+          <div className="grid cols-3">
+            {comparisons.slice(0, 6).map((item) => (
+              <div className="card flat" key={`${item.exerciseId}:${item.source}`}>
+                <div className="spread"><strong>{item.exerciseTitle}</strong><span className="badge">{item.source === "midi" ? "MIDI / keyboard" : item.source}</span></div>
+                <div className="numbered" style={{ marginTop: "0.5rem" }}>{item.latestPercent}%</div>
+                <p className="small muted" style={{ marginBottom: 0 }}>
+                  Latest note accuracy · {item.latestAt.toISOString().slice(0, 10)}<br />
+                  {item.previousPercent === null ? "One qualifying attempt so far." : `Previous: ${item.previousPercent}% · ${item.differencePoints! > 0 ? "+" : ""}${item.differencePoints} percentage points`}
+                </p>
+              </div>
+            ))}
+          </div>
         )}
       </section>
 

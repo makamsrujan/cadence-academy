@@ -82,5 +82,4 @@ No studio recordings were analysed; acoustic and polyphonic claims remain untest
 
 Real-time streaming feedback, note-level audio transcription, guitar chord
 recognition, drum hit classification, validated intonation scoring, mock-exam scoring,
-and per-instrument calibration. Practice history exists but improvement analytics are
-not yet surfaced in the UI.
+and per-instrument calibration. Practice comparisons now appear on the Progress page for the latest 20 attempts, grouped by exercise and stored input category. Results below 70% stored confidence and records without valid note accuracy are excluded. MIDI, computer keyboard and on-screen keyboard currently share one category. The comparison reports the latest and previous qualifying note-accuracy percentages; it is not an exam mark or an overall measure of musicianship. Timing and duration trends are not yet compared.

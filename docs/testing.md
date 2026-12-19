@@ -124,3 +124,8 @@ clipped page heading on `/admin/courses`; truncated verification input placehold
 - **Performance diploma instruments** are not transcribed; tracked as a `db:verify` warning.
 - **Admin tap targets** for secondary links (footer and dense tables) are below 32 px on
   mobile. They are reachable but not ideal for touch.
+
+
+## Practice comparisons
+
+The Progress page compares note accuracy from qualifying saved attempts for the same exercise and stored input category, within the latest 20 attempts. The feature excludes confidence below 70%, absent or invalid metrics, and deleted exercises. MIDI and virtual-keyboard input share the same stored category. Automated tests cover grouping, ordering, filtering and declining scores. A local browser check used a separate disposable database and verified that a lower-confidence attempt was excluded and a qualifying saved attempt appeared.
