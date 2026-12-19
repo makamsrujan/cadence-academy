@@ -1,0 +1,1 @@
+ALTER TABLE "courses" ALTER COLUMN "instrument_id" DROP NOT NULL;

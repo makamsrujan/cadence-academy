@@ -1,0 +1,2 @@
+ALTER TABLE "syllabus_documents" DROP CONSTRAINT "syllabus_documents_identity_unique";--> statement-breakpoint
+ALTER TABLE "syllabus_documents" ADD CONSTRAINT "syllabus_documents_identity_unique" UNIQUE("family_id","instrument_id","version_label","title");

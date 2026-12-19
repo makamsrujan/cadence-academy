@@ -1,0 +1,1 @@
+ALTER TABLE "syllabus_documents" ADD COLUMN "verification" "verification_status" DEFAULT 'unverified' NOT NULL;
