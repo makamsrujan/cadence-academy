@@ -20,7 +20,8 @@
     "db:seed-exercises": "tsx scripts/seed-exercises.ts",
     "db:seed-ops": "tsx scripts/seed-ops.ts",
     "content:textbook": "tsx scripts/build-textbook.ts",
-    "db:seed-piano-draft": "tsx scripts/seed-piano-draft.ts"
+    "db:seed-piano-draft": "tsx scripts/seed-piano-draft.ts",
+    "db:seed-preview": "tsx scripts/seed-preview.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",

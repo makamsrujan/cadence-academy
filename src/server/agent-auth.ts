@@ -2,9 +2,10 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { agentApiKeys, auditLogs } from "@/db/schema";
+import { agentApiKeys, auditLogs, opsAgents } from "@/db/schema";
 import { hasScope, type AgentScope } from "@/lib/agent/scopes";
 import { rateLimit } from "@/lib/rate-limit";
+import { FLAG_KEYS, isFlagEnabled } from "@/lib/features";
 
 export type AgentIdentity = {
   keyId: string;
@@ -43,6 +44,9 @@ export async function authenticateAgent(
 
   const keyPrefix = key.split(".")[0] ?? "";
   const db = await getDb();
+  if (await isFlagEnabled(db, FLAG_KEYS.opsEmergencyStop)) {
+    return { ok: false, status: 503, error: "Agent operations are paused by the founder." };
+  }
   const [row] = await db
     .select()
     .from(agentApiKeys)
@@ -52,6 +56,10 @@ export async function authenticateAgent(
   if (!row) return { ok: false, status: 401, error: "Unknown agent key." };
   if (row.revokedAt) return { ok: false, status: 401, error: "Agent key revoked." };
   if (row.keyHash !== hashKey(key)) return { ok: false, status: 401, error: "Unknown agent key." };
+
+  // Keys named with a registered role code inherit its operational pause state.
+  const [role] = await db.select({ status: opsAgents.status }).from(opsAgents).where(eq(opsAgents.code, row.agentName)).limit(1);
+  if (role && role.status !== "active") return { ok: false, status: 403, error: "This operational role is not active." };
 
   if (!hasScope(row.scopes, requiredScope)) {
     return { ok: false, status: 403, error: `Key does not carry the ${requiredScope} scope.` };

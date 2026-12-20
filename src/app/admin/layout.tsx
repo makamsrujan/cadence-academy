@@ -31,6 +31,7 @@ const GROUPS = [
     label: "Operations",
     links: [
       { href: "/admin/plans", label: "Plans & flags" },
+      { href: "/admin/operations", label: "Founder command centre" },
       { href: "/admin/business", label: "Business report" },
       { href: "/admin/resources", label: "Licences & resources" },
       { href: "/admin/agents", label: "Business agents" },
@@ -42,6 +43,10 @@ const GROUPS = [
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser("/admin");
   if (!isStaff(user.role)) redirect("/app?error=forbidden");
+  const canSeeLink = (href: string) =>
+    (href !== "/admin/plans" || can(user.role, "billing:manage")) &&
+    (href !== "/admin/subscribers" || can(user.role, "subscriber:read")) &&
+    (!["/admin/business", "/admin/operations", "/admin/agents"].includes(href) || isFounder(user));
 
   return (
     <>
@@ -65,7 +70,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </header>
 
       <div className="mobile-nav" aria-label="Administration navigation">
-        {GROUPS.flatMap((group) => group.links).filter((item) => item.href !== "/admin/business" || isFounder(user)).map((item) => (
+        {GROUPS.flatMap((group) => group.links).filter((item) => canSeeLink(item.href)).map((item) => (
           <Link key={item.href} href={item.href}>
             {item.label}
           </Link>
@@ -78,7 +83,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <div className="group" key={group.label}>
               <span>{group.label}</span>
               {group.links
-                .filter((link) => (link.href !== "/admin/plans" || can(user.role, "billing:manage")) && (link.href !== "/admin/business" || isFounder(user)))
+                .filter((link) => canSeeLink(link.href))
                 .map((link) => (
                   <Link key={link.href} href={link.href}>
                     {link.label}
@@ -98,6 +103,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </div>
         </nav>
         <main id="main" className="app-main">
+          {user.role === "admin" && !process.env.FOUNDER_USER_ID && <div className="notice" style={{ marginBottom: "1rem" }}>
+            <strong>Founder setup required.</strong> To enable the founder command centre for this account, set <code>FOUNDER_USER_ID</code> to <code>{user.id}</code> in the server environment and restart the server. Configure this only for the founder&apos;s own account.
+          </div>}
           {children}
         </main>
       </div>

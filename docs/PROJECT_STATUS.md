@@ -1,5 +1,20 @@
 # Project status — 19 December 2026
 
+## Render preview preparation
+
+- A free-tier Blueprint defines a separate Node service and Postgres database, with billing, paid AI and certificate uploads disabled. The preview uses a fresh database and seeds only three original general-practice exercises; it does not transfer local accounts or draft curriculum and does not create verified syllabus claims. The free database expires after 30 days and has no backups.
+- Preview deployment requires a successful Render provision and live verification; this document does not itself claim the service is deployed. Configuration is in [render-preview.md](render-preview.md).
+
+## Founder operations increment
+
+- `/admin/operations` is restricted to the configured founder administrator. It displays actual local counts, a task register, pending decisions, webhook delivery records and 24 clearly labelled role definitions. Unknown revenue, expenditure, retention, completion and AI cost figures are not fabricated. Historical system-created tasks may be legacy examples; their provenance needs review.
+- The founder can register missing roles as planned, record and assign a task, change task state, decide approval requests, enable or pause roles and pause agent API calls and queued webhook delivery. Changes are audited. A task or approval is a record, not execution; no external worker, model, paid service or email is started by these actions. The switch cannot interrupt in-flight or independent external services.
+- Agent API keys and webhook secrets are returned in a one-time action response instead of being put in a redirect URL. Key and endpoint management is restricted to the configured founder. Webhook secrets are still stored in the database and endpoint destination hardening is incomplete; existing keys using names other than role codes do not inherit individual role pauses.
+- A safe role seeder replaces the old sample task seeder; it inserts missing planned roles only and preserves existing data. It has not been run against the live local database in this milestone. The dashboard can display the role definitions without seeding.
+- Subscriber administration checks `subscriber:read` before loading records; financial estimates on that screen require the founder account. Certificate names on the administration overview are loaded only for authorised reviewers.
+- Validation: 278 tests in 33 suites passed, followed by eight targeted operations and subscriber access tests after the per-role activity additions. Typechecking and an isolated production build passed. An isolated temporary founder account and database were used in the browser to create a task, record an approval and pause agent operations; the production application database was not changed. The test server was stopped afterward.
+- The approval inbox is not yet wired as a mandatory gate into every pre-existing administrative operation. External Accio Work connectivity, actual autonomous agents, agent budgets, report delivery, scheduling, dependencies and production secret management remain unimplemented. See [operations.md](operations.md) for connection requirements and limitations.
+
 ## Subscription and revenue increment
 
 - Active premium membership now opens published courses across levels and instruments without a separate grade grant. Free accounts remain restricted to general practice; progress history is limited and detailed practice comparisons require premium. Content publication and resource rights checks remain independent.

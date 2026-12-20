@@ -420,6 +420,7 @@ export async function savePlanAction(formData: FormData) {
 export async function toggleFeatureFlagAction(formData: FormData) {
   const user = await requireStaff("billing:manage", "/admin/plans");
   const key = String(formData.get("key") ?? "");
+  if (key === "ops_emergency_stop" && !isFounder(user)) redirect("/admin/plans?error=Only+the+founder+can+change+the+emergency+stop.");
   const enabled = formData.get("enabled") === "true";
 
   const db = await getDb();

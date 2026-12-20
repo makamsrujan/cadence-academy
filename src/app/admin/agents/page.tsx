@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  createAgentEndpointAction,
-  createAgentKeyAction,
   dispatchAgentEventsAction,
   revokeAgentKeyAction,
 } from "@/app/actions/agent-admin";
-import { AGENT_SCOPES, SCOPE_DESCRIPTION } from "@/lib/agent/scopes";
-import { can } from "@/lib/auth/rbac";
+import { AgentEndpointForm, AgentKeyForm } from "@/components/agent-credentials-forms";
+import { isFounder } from "@/lib/billing/founder";
 import {
   listAgentEndpoints,
   listAgentKeys,
@@ -22,15 +20,13 @@ export default async function AdminAgentsPage({
 }: {
   searchParams: Promise<{
     error?: string;
-    created?: string;
     revoked?: string;
-    secret?: string;
     dispatched?: string;
     failed?: string;
   }>;
 }) {
   const user = await requireUser("/admin/agents");
-  if (!can(user.role, "billing:manage")) redirect("/app?error=forbidden");
+  if (!isFounder(user)) redirect("/app?error=forbidden");
 
   const messages = await searchParams;
   const [keys, endpoints, events] = await Promise.all([
@@ -58,18 +54,6 @@ export default async function AdminAgentsPage({
       {messages.error && (
         <div className="alert" role="alert">
           {messages.error}
-        </div>
-      )}
-      {messages.created && (
-        <div className="alert" role="status" style={{ borderColor: "var(--brass)" }}>
-          <strong>Copy this key now.</strong> It is shown once and never stored in plain text.
-          <pre style={{ overflowX: "auto", margin: "0.5rem 0 0" }}>{messages.created}</pre>
-        </div>
-      )}
-      {messages.secret && (
-        <div className="alert" role="status" style={{ borderColor: "var(--brass)" }}>
-          <strong>Webhook signing secret.</strong> Store it with the receiving service.
-          <pre style={{ overflowX: "auto", margin: "0.5rem 0 0" }}>{messages.secret}</pre>
         </div>
       )}
       {messages.dispatched && (
@@ -122,54 +106,10 @@ export default async function AdminAgentsPage({
             </table>
           )}
 
-          <form action={createAgentKeyAction} className="card" style={{ marginTop: "1rem" }}>
-            <div className="eyebrow">Issue a key</div>
-            <div className="field" style={{ marginTop: "0.5rem" }}>
-              <label htmlFor="agentName">Agent name</label>
-              <input id="agentName" name="agentName" required maxLength={80} placeholder="Curriculum Manager" />
-            </div>
-            <div className="field">
-              <label htmlFor="name">Key label</label>
-              <input id="name" name="name" required maxLength={80} placeholder="curriculum-manager-prod" />
-            </div>
-            {AGENT_SCOPES.map((scope) => (
-              <label className="check" key={scope}>
-                <input type="checkbox" name={`scope:${scope}`} /> <code>{scope}</code>{" "}
-                <span className="small muted">{SCOPE_DESCRIPTION[scope]}</span>
-              </label>
-            ))}
-            <div className="field">
-              <label htmlFor="rateLimitPerMinute">Requests per minute</label>
-              <input id="rateLimitPerMinute" name="rateLimitPerMinute" type="number" min="1" max="600" defaultValue="60" />
-            </div>
-            <button className="btn" type="submit">
-              Create key
-            </button>
-          </form>
+          <AgentKeyForm />
 
           <h2 style={{ fontSize: "1.25rem", marginTop: "1.75rem" }}>Event delivery</h2>
-          <form action={createAgentEndpointAction} className="card">
-            <div className="eyebrow">Register endpoint</div>
-            <div className="field" style={{ marginTop: "0.5rem" }}>
-              <label htmlFor="endpointName">Endpoint name</label>
-              <input id="endpointName" name="name" required maxLength={80} placeholder="Ops webhook" />
-            </div>
-            <div className="field">
-              <label htmlFor="url">HTTPS URL</label>
-              <input id="url" name="url" type="url" required placeholder="https://ops.example.com/hooks/academy" />
-            </div>
-            <div className="field">
-              <label htmlFor="events">Events</label>
-              <input id="events" name="events" defaultValue="*" />
-              <span className="small muted">
-                Comma separated, or * for all. Known: curriculum.proposal.submitted,
-                content.submission.received.
-              </span>
-            </div>
-            <button className="btn small" type="submit">
-              Register endpoint
-            </button>
-          </form>
+          <AgentEndpointForm />
 
           <form action={dispatchAgentEventsAction} style={{ marginTop: "0.75rem" }}>
             <button className="btn small ghost" type="submit">

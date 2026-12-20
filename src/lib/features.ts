@@ -9,6 +9,7 @@ export const FLAG_KEYS = {
   midiAnalysis: "midi_analysis",
   certificateAiAssist: "certificate_ai_assist",
   mockExams: "mock_exams",
+  opsEmergencyStop: "ops_emergency_stop",
 } as const;
 
 const DEFAULTS: Record<string, boolean> = {
@@ -18,6 +19,7 @@ const DEFAULTS: Record<string, boolean> = {
   [FLAG_KEYS.audioAnalysis]: false,
   [FLAG_KEYS.certificateAiAssist]: false,
   [FLAG_KEYS.mockExams]: true,
+  [FLAG_KEYS.opsEmergencyStop]: false,
 };
 
 export async function getFlags(db: Database): Promise<Record<string, boolean>> {

@@ -18,6 +18,7 @@ import { requireUser } from "@/server/session";
 
 export async function uploadCertificateAction(formData: FormData) {
   const user = await requireUser("/app/certificates");
+  if (process.env.PREVIEW_MODE === "true") redirect("/app/certificates?error=Certificate+uploads+are+disabled+in+the+preview.");
   const familyId = String(formData.get("familyId") ?? "");
   const instrumentId = String(formData.get("instrumentId") ?? "");
   const levelId = String(formData.get("levelId") ?? "");

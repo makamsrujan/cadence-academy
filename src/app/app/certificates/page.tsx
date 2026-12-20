@@ -131,7 +131,7 @@ export default async function CertificatesPage({
           )}
         </div>
 
-        <form action={uploadCertificateAction} className="card" encType="multipart/form-data">
+        {process.env.PREVIEW_MODE === "true" ? <div className="card flat"><strong>Uploads unavailable in this preview</strong><p className="small muted">Do not upload certificates or other sensitive files to the temporary preview.</p></div> : <form action={uploadCertificateAction} className="card" encType="multipart/form-data">
           <div className="eyebrow">Upload a certificate</div>
           <div className="field" style={{ marginTop: "0.75rem" }}>
             <label htmlFor="familyId">Qualification family</label>
@@ -194,7 +194,7 @@ export default async function CertificatesPage({
           <p className="small muted" style={{ marginTop: "0.75rem", marginBottom: 0 }}>
             Only you and the reviewer can open this file. You can delete it at any time.
           </p>
-        </form>
+        </form>}
       </div>
 
       <p className="small muted" style={{ marginTop: "1.5rem" }}>

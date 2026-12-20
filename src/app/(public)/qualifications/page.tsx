@@ -18,6 +18,8 @@ export default async function QualificationsPage() {
         not just by grade.
       </p>
 
+      {families.length === 0 && <div className="notice" style={{ marginTop: "1.5rem" }}>The qualification catalogue is being reviewed and is not available in this preview yet. General original practice is available separately.</div>}
+
       <div className="grid" style={{ marginTop: "2.5rem" }}>
         {families.map((family) => (
           <div key={family.id} className="card" style={{ display: "grid", gap: "0.75rem" }}>
@@ -57,7 +59,7 @@ export default async function QualificationsPage() {
       </div>
 
       <div className="notice" style={{ marginTop: "2.5rem" }}>
-        <strong>How to read this catalogue.</strong> Levels and instruments are transcribed from
+        <strong>How to read this catalogue.</strong> Where listed, levels and instruments are transcribed from
         official Trinity pages. Syllabus requirement text is only published after a source document
         has been ingested, reviewed and mapped. A family with no published course is one where that
         work is still in progress - not a hidden placeholder.

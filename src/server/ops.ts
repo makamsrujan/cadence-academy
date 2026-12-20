@@ -1,11 +1,11 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { opsAgents, opsApprovals, opsTasks } from "@/db/schema";
+import { agentApiKeys, auditLogs, opsAgents, opsApprovals, opsTasks } from "@/db/schema";
 
 export async function getOpsBoard() {
   const db = await getDb();
-  const [agents, tasks, approvals] = await Promise.all([
+  const [agents, tasks, approvals, pending, taskCounts, activity] = await Promise.all([
     db.select().from(opsAgents).orderBy(opsAgents.department, opsAgents.name),
     db
       .select({
@@ -18,6 +18,8 @@ export async function getOpsBoard() {
         assigneeCode: opsTasks.assigneeCode,
         requiresApproval: opsTasks.requiresApproval,
         blockedReason: opsTasks.blockedReason,
+        createdByLabel: opsTasks.createdByLabel,
+        output: opsTasks.output,
         updatedAt: opsTasks.updatedAt,
       })
       .from(opsTasks)
@@ -41,6 +43,11 @@ export async function getOpsBoard() {
       .from(opsApprovals)
       .orderBy(desc(opsApprovals.createdAt))
       .limit(40),
+    db.select().from(opsApprovals).where(eq(opsApprovals.status, "pending")).orderBy(asc(opsApprovals.createdAt)).limit(100),
+    db.select({ assigneeCode: opsTasks.assigneeCode, status: opsTasks.status, count: sql<number>`count(*)::int` }).from(opsTasks).groupBy(opsTasks.assigneeCode, opsTasks.status),
+    db.select({ agentCode: agentApiKeys.agentName, action: auditLogs.action, createdAt: auditLogs.createdAt })
+      .from(auditLogs).innerJoin(agentApiKeys, eq(agentApiKeys.id, auditLogs.actorAgentKeyId))
+      .orderBy(desc(auditLogs.createdAt)).limit(100),
   ]);
 
   const counts = tasks.reduce<Record<string, number>>((acc, task) => {
@@ -53,7 +60,9 @@ export async function getOpsBoard() {
     tasks,
     counts,
     approvals,
-    pending: approvals.filter((approval) => approval.status === "pending"),
+    pending,
+    taskCounts,
+    activity,
   };
 }
 

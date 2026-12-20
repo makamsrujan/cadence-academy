@@ -35,6 +35,11 @@ export const FOUNDER_GATED_ACTIONS = [
   "deployment",
   "policy_change",
   "payment_transfer",
+  "data_deletion",
+  "security_permission",
+  "agreement",
+  "external_communication",
+  "expenditure",
 ] as const;
 
 export type GatedAction = (typeof FOUNDER_GATED_ACTIONS)[number];

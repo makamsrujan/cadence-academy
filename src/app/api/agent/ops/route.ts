@@ -14,6 +14,7 @@ export async function GET(request: Request) {
   const db = await getDb();
   const [agent] = await db.select().from(opsAgents).where(eq(opsAgents.code, auth.agent.agentName)).limit(1);
   if (!agent) return agentError(403, "No operational role is registered for this key.");
+  if (agent.status !== "active") return agentError(403, "This operational role is not active.");
   const tasks = await getAgentQueue(agent.code);
   return Response.json({ ok: true, agent: { code: agent.code, name: agent.name, department: agent.department }, tasks });
 }
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
   const db = await getDb();
   const [agent] = await db.select().from(opsAgents).where(eq(opsAgents.code, auth.agent.agentName)).limit(1);
   if (!agent) return agentError(403, "No operational role is registered for this key.");
+  if (agent.status !== "active") return agentError(403, "This operational role is not active.");
 
   const [task] = await db.select().from(opsTasks).where(eq(opsTasks.id, body.taskId)).limit(1);
   if (!task) return agentError(404, "Task not found.");

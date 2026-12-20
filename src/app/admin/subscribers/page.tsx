@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { can } from "@/lib/auth/rbac";
+import { isFounder } from "@/lib/billing/founder";
 import { listSubscribers } from "@/server/admin";
 import { requireUser } from "@/server/session";
 
@@ -7,7 +10,8 @@ export const dynamic = "force-dynamic";
 const ACTIVE = new Set(["active", "trialing"]);
 
 export default async function AdminSubscribersPage() {
-  await requireUser("/admin/subscribers");
+  const user = await requireUser("/admin/subscribers");
+  if (!can(user.role, "subscriber:read")) redirect("/app?error=forbidden");
   const rows = await listSubscribers();
 
   const active = rows.filter((row) => row.subscriptionStatus && ACTIVE.has(row.subscriptionStatus));
@@ -46,7 +50,7 @@ export default async function AdminSubscribersPage() {
           <div className="eyebrow">Lapsed</div>
           <div style={{ fontSize: "1.7rem" }}>{canceled.length}</div>
         </div>
-        <div className="card flat">
+        {isFounder(user) && <div className="card flat">
           <div className="eyebrow">Recurring revenue, monthly</div>
           <div style={{ fontSize: "1.1rem", marginTop: "0.5rem" }}>
             {mrrByCurrency.size === 0
@@ -58,7 +62,7 @@ export default async function AdminSubscribersPage() {
           <p className="small muted" style={{ marginBottom: 0 }}>
             Computed from stored plan prices, not from a payment provider report.
           </p>
-        </div>
+        </div>}
       </div>
 
       <h2 style={{ fontSize: "1.3rem", marginTop: "1.75rem" }}>All accounts</h2>

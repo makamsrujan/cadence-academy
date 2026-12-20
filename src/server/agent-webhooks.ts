@@ -1,9 +1,10 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { agentApiKeys, agentEvents, agentWebhookEndpoints } from "@/db/schema";
 import { signAgentPayload } from "@/lib/agent/signature";
+import { FLAG_KEYS, isFlagEnabled } from "@/lib/features";
 
 export function generateWebhookSecret(): string {
   return `whsec_${randomBytes(24).toString("base64url")}`;
@@ -45,6 +46,7 @@ export type DispatchResult = { attempted: number; delivered: number; failed: num
  */
 export async function dispatchAgentEvents(limit = 20): Promise<DispatchResult> {
   const db = await getDb();
+  if (await isFlagEnabled(db, FLAG_KEYS.opsEmergencyStop)) return { attempted: 0, delivered: 0, failed: 0 };
   const pending = await db
     .select()
     .from(agentEvents)
@@ -61,8 +63,11 @@ export async function dispatchAgentEvents(limit = 20): Promise<DispatchResult> {
 
   let delivered = 0;
   let failed = 0;
+  let attempted = 0;
 
   for (const event of pending) {
+    if (await isFlagEnabled(db, FLAG_KEYS.opsEmergencyStop)) break;
+    attempted += 1;
     const endpoint = event.endpointId ? endpointById.get(event.endpointId) : undefined;
     if (!endpoint || !endpoint.active) {
       await db
@@ -113,7 +118,7 @@ export async function dispatchAgentEvents(limit = 20): Promise<DispatchResult> {
     }
   }
 
-  return { attempted: pending.length, delivered, failed };
+  return { attempted, delivered, failed };
 }
 
 export async function listAgentEndpoints() {
@@ -134,7 +139,7 @@ export async function listRecentAgentEvents(limit = 25) {
       deliveredAt: agentEvents.deliveredAt,
     })
     .from(agentEvents)
-    .orderBy(agentEvents.createdAt)
+    .orderBy(desc(agentEvents.createdAt))
     .limit(limit);
 }
 

@@ -56,6 +56,7 @@ export default async function OnboardingPage({
       </div>
 
       {error && <div className="alert" role="alert">{error}</div>}
+      {families.length === 0 && <div className="notice" style={{ marginBottom: "1rem" }}>No reviewed qualification pathways are available in this preview yet. You can <Link href="/app/practice">try general practice</Link>.</div>}
 
       <div className="split">
         <OnboardingForm families={families} instruments={allInstruments} levels={allLevels} />

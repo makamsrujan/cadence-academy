@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { getPlatformHealth, listCoursesForAdmin, listPendingCertificates, listSyllabusDocuments } from "@/server/admin";
+import { can } from "@/lib/auth/rbac";
+import { requireUser } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
+  const user = await requireUser("/admin");
+  const canReviewCertificates = can(user.role, "certificate:review");
   const [health, courses, documents, certificates] = await Promise.all([
     getPlatformHealth(),
     listCoursesForAdmin(),
     listSyllabusDocuments(),
-    listPendingCertificates(),
+    canReviewCertificates ? listPendingCertificates() : Promise.resolve([]),
   ]);
 
   const pending = certificates.filter((certificate) => certificate.status === "pending_review");
@@ -100,7 +104,7 @@ export default async function AdminOverviewPage() {
               <strong>Certificate queue</strong>
               <span className={`badge ${pending.length ? "warn" : "ok"}`}>{pending.length}</span>
             </div>
-            {pending.length === 0 ? (
+            {!canReviewCertificates ? <p className="small muted">Certificate details are restricted to authorised reviewers.</p> : pending.length === 0 ? (
               <p className="small muted" style={{ marginTop: "0.5rem" }}>
                 No certificate is waiting for a human decision.
               </p>
@@ -113,9 +117,9 @@ export default async function AdminOverviewPage() {
                 ))}
               </ul>
             )}
-            <Link className="btn small ghost" href="/admin/certificates" style={{ marginTop: "0.75rem" }}>
+            {canReviewCertificates && <Link className="btn small ghost" href="/admin/certificates" style={{ marginTop: "0.75rem" }}>
               Review certificates
-            </Link>
+            </Link>}
           </div>
         </div>
       </section>
