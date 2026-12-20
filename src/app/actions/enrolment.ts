@@ -4,9 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import {
-  accessRules,
   auditLogs,
-  certificates,
   gradeEntitlements,
   instruments,
   levels,
@@ -15,9 +13,8 @@ import {
 import { requireUser } from "@/server/session";
 
 /**
- * Enrols the signed-in learner in a level, enforcing the platform access policy
- * on the server. Entry-point levels are granted immediately; everything else
- * needs an approved certificate for the level named by the rule.
+ * Saves a learner-selected starting level. It does not grant a paid subscription,
+ * confirm course availability, or certify the learner's examination eligibility.
  */
 export async function enrolAction(formData: FormData) {
   const user = await requireUser("/app/onboarding");
@@ -37,44 +34,18 @@ export async function enrolAction(formData: FormData) {
     redirect("/app/onboarding?error=That+combination+is+not+in+the+catalogue.");
   }
 
-  const [rule] = await db
-    .select()
-    .from(accessRules)
-    .where(and(eq(accessRules.levelId, levelId), eq(accessRules.familyId, familyId)))
-    .limit(1);
-
-  const previousLevelId = (rule?.config as { previousLevelId?: string } | null)?.previousLevelId;
-  let source: "enrolment" | "certificate" = "enrolment";
-
-  if (!rule?.isEntryPoint) {
-    if (!previousLevelId) {
-      redirect(
-        "/app/onboarding?error=This+qualification+does+not+follow+the+standard+grade+progression.+Upload+a+certificate+and+our+team+will+review+eligibility.",
-      );
-    }
-    const [approved] = await db
-      .select({ id: certificates.id })
-      .from(certificates)
-      .where(
-        and(
-          eq(certificates.userId, user.id),
-          eq(certificates.levelId, previousLevelId),
-          eq(certificates.instrumentId, instrumentId),
-          eq(certificates.status, "approved"),
-        ),
-      )
-      .limit(1);
-
-    if (!approved) {
-      const [previousLevel] = await db.select().from(levels).where(eq(levels.id, previousLevelId)).limit(1);
-      redirect(
-        `/app/certificates?error=${encodeURIComponent(
-          `Upload your ${previousLevel?.name ?? "previous grade"} certificate for ${instrument.name} to request access to ${level.name}.`,
-        )}`,
-      );
-    }
-    source = "certificate";
+  if (instrument.verification !== "verified" || level.verification !== "verified") {
+    redirect("/app/onboarding?error=That+catalogue+choice+is+still+pending+verification.");
   }
+  const [existing] = await db.select().from(gradeEntitlements).where(and(
+    eq(gradeEntitlements.userId, user.id),
+    eq(gradeEntitlements.instrumentId, instrumentId),
+    eq(gradeEntitlements.levelId, levelId),
+  )).limit(1);
+  if (existing && (existing.status !== "active" || existing.revokedAt)) {
+    redirect("/app/onboarding?error=This+selection+is+not+currently+available.+Contact+support.");
+  }
+  const source = "enrolment" as const;
 
   await db
     .insert(gradeEntitlements)
@@ -85,12 +56,9 @@ export async function enrolAction(formData: FormData) {
       levelId,
       source,
       status: "active",
-      grantedBy: source === "enrolment" ? null : user.id,
+      grantedBy: null,
     })
-    .onConflictDoUpdate({
-      target: [gradeEntitlements.userId, gradeEntitlements.instrumentId, gradeEntitlements.levelId],
-      set: { status: "active", revokedAt: null },
-    });
+    .onConflictDoNothing();
 
   await db
     .insert(studentProfiles)

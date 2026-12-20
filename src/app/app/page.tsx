@@ -82,18 +82,18 @@ export default async function DashboardPage() {
 
       <div className="grid cols-3">
         <div className="card">
-          <div className="eyebrow">Unlocked grades</div>
+          <div className="eyebrow">Selected learning levels</div>
           <div className="numbered" style={{ marginTop: "0.4rem" }}>{grants.length}</div>
           <p className="small muted" style={{ marginBottom: 0 }}>
             {grants.length === 0
-              ? "No grade access yet. Complete onboarding to enrol in an eligible starting grade."
+              ? "No level selected yet. Choose a starting level in onboarding."
               : grants
                   .slice(0, 2)
                   .map((grant) => `${grant.familyName} · ${grant.instrumentName ?? "all instruments"} · ${grant.levelName}`)
                   .join(" · ")}
           </p>
-          <Link href="/app/certificates" className="small" style={{ display: "inline-block", marginTop: "0.6rem" }}>
-            Manage grade access &rarr;
+          <Link href="/app/onboarding" className="small" style={{ display: "inline-block", marginTop: "0.6rem" }}>
+            Manage learning pathways &rarr;
           </Link>
         </div>
         <div className="card">

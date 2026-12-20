@@ -14,7 +14,7 @@ export type CompletionResult = {
 };
 
 export function isAiConfigured(): boolean {
-  return Boolean(process.env.AI_BASE_URL && process.env.AI_API_KEY && process.env.AI_MODEL);
+  return process.env.AI_TUTOR_ENABLED === "true" && Boolean(process.env.AI_BASE_URL && process.env.AI_API_KEY && process.env.AI_MODEL);
 }
 
 /**
@@ -40,7 +40,8 @@ export async function completeChat(
       temperature: options.temperature ?? 0.3,
       max_tokens: options.maxTokens ?? 700,
     }),
-    signal: options.signal,
+    // A stalled provider must not leave the lesson waiting indefinitely.
+    signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
   });
 
   if (!response.ok) {

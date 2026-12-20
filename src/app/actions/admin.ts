@@ -17,7 +17,9 @@ import {
   syllabusRevisions,
 } from "@/db/schema";
 import { can, type Permission } from "@/lib/auth/rbac";
+import { isFounder } from "@/lib/billing/founder";
 import { canPublishCourse } from "@/lib/syllabus/coverage";
+import { isOfficialTrinitySource } from "@/lib/syllabus/official-source";
 import { getCourseCoverage } from "@/server/admin";
 import { requireUser } from "@/server/session";
 
@@ -60,8 +62,8 @@ export async function verifySyllabusDocumentAction(formData: FormData) {
     .limit(1);
   if (!document) redirect("/admin/syllabus?error=Syllabus+document+not+found.");
 
-  if (decision === "verify" && !document.sourceUrl.startsWith("https://")) {
-    redirect("/admin/syllabus?error=A+verified+document+needs+an+official+https+source+URL.");
+  if (decision === "verify" && !isOfficialTrinitySource(document.sourceUrl)) {
+    redirect("/admin/syllabus?error=Verification+requires+an+official+Trinity+HTTPS+source+URL.");
   }
   if (decision !== "verify" && note.trim().length < 10) {
     redirect("/admin/syllabus?error=Record+at+least+ten+characters+explaining+the+decision.");
@@ -383,6 +385,7 @@ export async function setLessonStatusAction(formData: FormData) {
 
 export async function savePlanAction(formData: FormData) {
   const user = await requireStaff("billing:manage", "/admin/plans");
+  if (!isFounder(user)) redirect("/admin/plans?error=Only+the+configured+founder+can+change+prices.");
   const planId = String(formData.get("planId") ?? "");
   const amount = String(formData.get("amount") ?? "");
   const providerPriceId = String(formData.get("providerPriceId") ?? "").trim();

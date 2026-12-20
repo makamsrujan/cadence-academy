@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { mockExams, mockItems } from "@/db/schema";
+import { courses, mockExams, mockItems } from "@/db/schema";
+import { evaluateMockAccess } from "@/lib/access";
+import { getAccessContext } from "@/server/access";
 import { submitMockAction } from "@/app/actions/mocks";
 import { requireUser } from "@/server/session";
 
@@ -15,13 +17,16 @@ export default async function MockAttemptPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
   const { error } = await searchParams;
   const db = await getDb();
 
   const [exam] = await db.select().from(mockExams).where(eq(mockExams.id, id)).limit(1);
-  if (!exam || exam.status !== "published") notFound();
+  if (!exam) notFound();
+  const [course] = exam.courseId ? await db.select().from(courses).where(eq(courses.id, exam.courseId)).limit(1) : [];
+  const access = evaluateMockAccess(await getAccessContext(user), exam, course ?? null);
+  if (!access.allowed) notFound();
 
   const items = await db
     .select()
@@ -39,7 +44,7 @@ export default async function MockAttemptPage({
           <div className="eyebrow">{exam.isSample ? "Platform sample" : "Course mock"}</div>
           <h1 style={{ fontSize: "2rem", marginTop: "0.3rem" }}>{exam.title}</h1>
         </div>
-        <span className="badge warn">Unofficial</span>
+        <div className="row"><span className="badge warn">Unofficial</span>{access.reason === "staff_preview" && <span className="badge warn">Staff preview · draft</span>}</div>
       </div>
 
       {exam.instructions && <p className="small muted">{exam.instructions}</p>}

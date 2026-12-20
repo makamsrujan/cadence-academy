@@ -13,6 +13,7 @@ type Exercise = {
   title: string;
   instrumentName: string | null;
   analysisProfile: string;
+  status: string;
   reference: { tempoBpm: number; timeSignature: [number, number]; notes: NoteEvent[] };
 };
 
@@ -103,8 +104,8 @@ function ScoreRibbon({ notes, totalMs }: { notes: NoteEvent[]; totalMs: number }
   );
 }
 
-export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
-  const [selectedId, setSelectedId] = useState(exercises[0]?.id ?? "");
+export function PracticeStudio({ exercises, initialExerciseId }: { exercises: Exercise[]; initialExerciseId?: string }) {
+  const [selectedId, setSelectedId] = useState(exercises.find((exercise) => exercise.id === initialExerciseId)?.id ?? exercises[0]?.id ?? "");
   const [captured, setCaptured] = useState<NoteEvent[]>([]);
   const [recording, setRecording] = useState(false);
   const [mode, setMode] = useState<"midi" | "audio">("midi");
@@ -414,6 +415,7 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
           <div>
             <div className="eyebrow">Exercise</div>
             <h2 style={{ fontSize: "1.5rem", marginTop: "0.25rem" }}>{exercise.title}</h2>
+            {exercise.status !== "published" && <span className="badge warn">Staff preview · {exercise.status.replace("_", " ")}</span>}
             <p className="small muted" style={{ margin: "0.35rem 0 0" }}>
               {exercise.instrumentName ?? "General"} · {exercise.reference.tempoBpm} BPM ·{" "}
               {exercise.reference.timeSignature[0]}/{exercise.reference.timeSignature[1]} ·{" "}
@@ -430,7 +432,7 @@ export function PracticeStudio({ exercises }: { exercises: Exercise[] }) {
               >
                 {exercises.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.title}
+                    {item.title}{item.status !== "published" ? " (staff preview)" : ""}
                   </option>
                 ))}
               </select>

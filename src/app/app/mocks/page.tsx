@@ -3,12 +3,15 @@ import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { courses, mockAttempts, mockExams } from "@/db/schema";
 import { requireUser } from "@/server/session";
+import { getAccessContext } from "@/server/access";
+import { evaluateMockAccess } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
 export default async function MocksPage() {
   const user = await requireUser("/app/mocks");
   const db = await getDb();
+  const ctx = await getAccessContext(user);
 
   const exams = await db
     .select({
@@ -19,12 +22,16 @@ export default async function MocksPage() {
       durationMinutes: mockExams.durationMinutes,
       totalMarks: mockExams.totalMarks,
       courseTitle: courses.title,
+      courseId: mockExams.courseId,
+      status: mockExams.status,
+      course: { id: courses.id, familyId: courses.familyId, instrumentId: courses.instrumentId, levelId: courses.levelId, status: courses.status },
     })
     .from(mockExams)
     .leftJoin(courses, eq(courses.id, mockExams.courseId))
     .where(eq(mockExams.status, "published"))
     .orderBy(desc(mockExams.publishedAt));
 
+  const availableExams = exams.filter((exam) => evaluateMockAccess(ctx, exam, exam.course).allowed);
   const attempts = await db
     .select({
       id: mockAttempts.id,
@@ -55,7 +62,7 @@ export default async function MocksPage() {
         endorsed by Trinity College London, and do not predict an official result.
       </div>
 
-      {exams.length === 0 ? (
+      {availableExams.length === 0 ? (
         <div className="card flat">
           <h3>No mocks published yet</h3>
           <p className="small muted" style={{ marginBottom: 0 }}>
@@ -65,7 +72,7 @@ export default async function MocksPage() {
         </div>
       ) : (
         <div className="grid cols-2">
-          {exams.map((exam) => (
+          {availableExams.map((exam) => (
             <div key={exam.id} className="card" style={{ display: "flex", flexDirection: "column" }}>
               <div className="spread">
                 <h3 style={{ fontSize: "1.15rem" }}>{exam.title}</h3>

@@ -9,6 +9,7 @@ function sub(overrides: Partial<MetricSubscription> = {}): MetricSubscription {
     planId: "p1",
     status: "active",
     createdAt: new Date("2026-01-01T00:00:00Z"),
+    currentPeriodEnd: new Date("2100-01-01T00:00:00Z"),
     cancelAtPeriodEnd: false,
     ...overrides,
   };
@@ -44,15 +45,20 @@ describe("revenue metrics", () => {
     expect(summary.byCurrency).toHaveLength(0);
   });
 
+  it("excludes expired or undated periods even when status says active", () => {
+    const summary = computeRevenue([monthly], [sub({ currentPeriodEnd: null }), sub({ currentPeriodEnd: new Date("2020-01-01") })]);
+    expect(summary.activeSubscriptions).toBe(0);
+  });
+
   it("reports subscriptions ending at period end", () => {
     const summary = computeRevenue([monthly], [sub({ cancelAtPeriodEnd: true })]);
     expect(summary.endingSoon).toBe(1);
     expect(summary.activeSubscriptions).toBe(1);
   });
 
-  it("ignores an inactive plan", () => {
+  it("keeps existing subscriptions when a plan is closed to new sales", () => {
     const summary = computeRevenue([{ ...monthly, active: false }], [sub()]);
-    expect(summary.activeSubscriptions).toBe(0);
+    expect(summary.activeSubscriptions).toBe(1);
   });
 
   it("keeps currencies separate instead of adding them", () => {

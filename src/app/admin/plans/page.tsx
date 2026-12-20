@@ -2,6 +2,7 @@ import { savePlanAction, toggleFeatureFlagAction } from "@/app/actions/admin";
 import { listFlags, listPlans } from "@/server/admin";
 import { requireUser } from "@/server/session";
 import { can } from "@/lib/auth/rbac";
+import { isFounder } from "@/lib/billing/founder";
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +91,7 @@ export default async function AdminPlansPage({
               subscribers
             </label>
 
-            <button className="btn small" type="submit" style={{ marginTop: "0.6rem" }}>
+            <button className="btn small" type="submit" disabled={!isFounder(user)} style={{ marginTop: "0.6rem" }}>
               Save plan
             </button>
           </form>

@@ -15,7 +15,7 @@ function speechBase(): string {
 }
 
 export function isSpeechConfigured(): boolean {
-  return Boolean(process.env.AI_BASE_URL && process.env.AI_API_KEY);
+  return process.env.AI_TUTOR_ENABLED === "true" && Boolean(process.env.AI_BASE_URL && process.env.AI_API_KEY);
 }
 
 export async function transcribeAudio(
@@ -33,6 +33,7 @@ export async function transcribeAudio(
     method: "POST",
     headers: { authorization: `Bearer ${process.env.AI_API_KEY}` },
     body: form,
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -74,6 +75,7 @@ export async function synthesizeSpeech(text: string): Promise<{
       input,
       response_format: "mp3",
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");

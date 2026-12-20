@@ -65,6 +65,11 @@ describe("subscription state", () => {
   it("rejects a missing subscription", () => {
     expect(isSubscriptionActive(null)).toBe(false);
   });
+
+  it("rejects an active subscription without a valid period end", () => {
+    expect(isSubscriptionActive({ status: "active", currentPeriodEnd: null, planActive: true })).toBe(false);
+    expect(isSubscriptionActive({ status: "active", currentPeriodEnd: new Date("invalid"), planActive: true })).toBe(false);
+  });
 });
 
 describe("grade entitlement", () => {
@@ -116,10 +121,10 @@ describe("course access decisions", () => {
     expect(decision.reason).toBe("subscription_required");
   });
 
-  it("locks a grade the student has not unlocked", () => {
+  it("allows a premium learner to explore published grades without a separate grant", () => {
     expect(evaluateCourseAccess(ctx({ grants: [] }), course)).toMatchObject({
-      allowed: false,
-      reason: "grade_locked",
+      allowed: true,
+      reason: "ok",
       showPaywall: false,
     });
   });
@@ -188,5 +193,37 @@ describe("exercise scope protection", () => {
   });
   it("rejects a course reference that does not belong to the exercise", () => {
     expect(evaluateExerciseAccess(ctx(), { courseId: "other-course", requirementId: "req-1" }, course).allowed).toBe(false);
+  });
+});
+
+describe("lesson publication and entitlement", () => {
+  it("blocks draft lessons in a published course for a subscribed student", async () => {
+    const { evaluateLessonAccess } = await import("@/lib/access");
+    expect(evaluateLessonAccess(ctx(), course, "draft")).toMatchObject({ allowed: false, reason: "not_published" });
+    expect(evaluateLessonAccess(ctx(), course, "published").allowed).toBe(true);
+  });
+  it("does not let a self-selected grade bypass a paid subscription", async () => {
+    const { evaluateLessonAccess } = await import("@/lib/access");
+    expect(evaluateLessonAccess(ctx({ subscription: null }), course, "published")).toMatchObject({ allowed: false, reason: "subscription_required" });
+  });
+  it("permits staff preview of unpublished lessons without publishing them", async () => {
+    const { evaluateLessonAccess } = await import("@/lib/access");
+    const staff = ctx({ actor: { id: "reviewer", role: "reviewer" } });
+    expect(evaluateLessonAccess(staff, { ...course, status: "draft" }, "draft")).toMatchObject({ allowed: true, reason: "staff_preview" });
+    expect(evaluateLessonAccess(staff, { ...course, status: "draft" }, "retired").allowed).toBe(false);
+  });
+});
+
+describe("mock examination access", () => {
+  it("allows only an explicitly labelled unscoped sample for free", async () => {
+    const { evaluateMockAccess } = await import("@/lib/access");
+    expect(evaluateMockAccess(ctx({ subscription: null }), { status: "published", courseId: null, isSample: true }, null).allowed).toBe(true);
+    expect(evaluateMockAccess(ctx({ subscription: null }), { status: "published", courseId: null, isSample: false }, null).allowed).toBe(false);
+  });
+  it("enforces course entitlement and publication even if an exam is labelled as a sample", async () => {
+    const { evaluateMockAccess } = await import("@/lib/access");
+    expect(evaluateMockAccess(ctx({ subscription: null }), { status: "published", courseId: course.id, isSample: true }, course).allowed).toBe(false);
+    expect(evaluateMockAccess(ctx(), { status: "published", courseId: course.id, isSample: false }, course).allowed).toBe(true);
+    expect(evaluateMockAccess(ctx(), { status: "draft", courseId: course.id, isSample: false }, course).allowed).toBe(false);
   });
 });

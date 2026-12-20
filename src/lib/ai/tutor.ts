@@ -186,7 +186,7 @@ export async function askTutor(input: {
     }
     return {
       status: "error",
-      message: "The tutor could not answer just now. Your question was not lost - try again in a moment.",
+      message: "The tutor could not answer just now. Try asking again in a moment.",
       citations: [],
       grounded: false,
     };

@@ -4,6 +4,7 @@ import { signOutAction } from "@/app/actions/auth";
 import { Brand } from "@/components/site-chrome";
 import { can, isStaff } from "@/lib/auth/rbac";
 import { requireUser } from "@/server/session";
+import { isFounder } from "@/lib/billing/founder";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ const GROUPS = [
     label: "Operations",
     links: [
       { href: "/admin/plans", label: "Plans & flags" },
+      { href: "/admin/business", label: "Business report" },
       { href: "/admin/resources", label: "Licences & resources" },
       { href: "/admin/agents", label: "Business agents" },
       { href: "/admin/system", label: "System health" },
@@ -63,7 +65,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </header>
 
       <div className="mobile-nav" aria-label="Administration navigation">
-        {GROUPS.flatMap((group) => group.links).map((item) => (
+        {GROUPS.flatMap((group) => group.links).filter((item) => item.href !== "/admin/business" || isFounder(user)).map((item) => (
           <Link key={item.href} href={item.href}>
             {item.label}
           </Link>
@@ -76,7 +78,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <div className="group" key={group.label}>
               <span>{group.label}</span>
               {group.links
-                .filter((link) => link.href !== "/admin/plans" || can(user.role, "billing:manage"))
+                .filter((link) => (link.href !== "/admin/plans" || can(user.role, "billing:manage")) && (link.href !== "/admin/business" || isFounder(user)))
                 .map((link) => (
                   <Link key={link.href} href={link.href}>
                     {link.label}

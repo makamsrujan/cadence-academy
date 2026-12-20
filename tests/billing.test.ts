@@ -145,6 +145,8 @@ describe("billing configuration and live-mode safety", () => {
       STRIPE_SECRET_KEY: "sk_test_123",
       STRIPE_WEBHOOK_SECRET: "whsec_123",
       STRIPE_PRICE_MONTHLY: "price_123",
+      BILLING_ENABLED: "true",
+      PUBLIC_PRICING_APPROVED: "true",
     });
     expect(status.mode).toBe("test");
     expect(status.ready).toBe(true);
@@ -157,6 +159,8 @@ describe("billing configuration and live-mode safety", () => {
       STRIPE_SECRET_KEY: "sk_live_abc",
       STRIPE_WEBHOOK_SECRET: "whsec_abc",
       STRIPE_PRICE_MONTHLY: "price_abc",
+      BILLING_ENABLED: "true",
+      PUBLIC_PRICING_APPROVED: "true",
     };
     expect(checkoutBlockedReason(env, env.STRIPE_SECRET_KEY)).toMatch(/not authorised/i);
     expect(billingConfigStatus(env).ready).toBe(false);
@@ -169,10 +173,27 @@ describe("billing configuration and live-mode safety", () => {
       STRIPE_WEBHOOK_SECRET: "whsec_abc",
       STRIPE_PRICE_ANNUAL: "price_abc",
       BILLING_ALLOW_LIVE: "true",
+      BILLING_ENABLED: "true",
+      PUBLIC_PRICING_APPROVED: "true",
     });
     expect(status.mode).toBe("live");
     expect(status.liveChargingAllowed).toBe(true);
     expect(status.ready).toBe(true);
+  });
+
+  it("requires both enabled checkout and approved public pricing", async () => {
+    const { checkoutBlockedReason } = await import("@/lib/billing/stripe");
+    expect(checkoutBlockedReason({}, "sk_test_example")).toMatch(/disabled/);
+    expect(checkoutBlockedReason({ BILLING_ENABLED: "true" }, "sk_test_example")).toMatch(/pricing/i);
+    expect(checkoutBlockedReason({ BILLING_ENABLED: "true", PUBLIC_PRICING_APPROVED: "true" }, "sk_test_example")).toBeNull();
+  });
+
+  it("recognises restricted live keys and refuses unknown key formats", async () => {
+    const { billingMode, checkoutBlockedReason } = await import("@/lib/billing/stripe");
+    expect(billingMode("rk_live_123")).toBe("live");
+    expect(billingMode("rk_test_123")).toBe("test");
+    expect(checkoutBlockedReason({ BILLING_ENABLED: "true", PUBLIC_PRICING_APPROVED: "true" }, "rk_live_123")).toMatch(/not authorised/);
+    expect(checkoutBlockedReason({ BILLING_ENABLED: "true", PUBLIC_PRICING_APPROVED: "true" }, "other")).toMatch(/unsupported/);
   });
 
   it("maps a failed invoice to past_due access state", async () => {

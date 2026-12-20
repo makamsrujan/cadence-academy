@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { analyzeMidiAttempt } from "@/lib/music";
 import type { AnalysisProfile, NoteEvent } from "@/lib/music/types";
-import { accessReasonMessage, evaluateExerciseAccess } from "@/lib/access";
-import { explainAnalysis } from "@/lib/ai/feedback";
+import { accessReasonMessage, evaluateExerciseAccess, isSubscriptionActive } from "@/lib/access";
+import { explainAnalysis, fallbackExplanation } from "@/lib/ai/feedback";
 import { analyzePianoPerformance, type PedalEvent } from "@/lib/music/piano";
 import { getDb } from "@/db/client";
 import { FLAG_KEYS, isFlagEnabled } from "@/lib/features";
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const exercise = payload.exerciseId ? await getExercise(payload.exerciseId) : null;
+  const exercise = payload.exerciseId ? await getExercise(payload.exerciseId, user.role === "admin" || user.role === "reviewer") : null;
   if (!exercise) return NextResponse.json({ error: "Exercise not found." }, { status: 404 });
 
   const ctx = await getAccessContext(user);
@@ -103,11 +103,12 @@ export async function POST(request: Request) {
       ? analyzePianoPerformance(exercise.reference, notes, { pedals })
       : analyzeMidiAttempt(exercise.reference, notes, { profile });
 
-  const explanation = await explainAnalysis(result, {
+  const canUseAi = isSubscriptionActive(ctx.subscription, ctx.now);
+  const explanation = canUseAi ? await explainAnalysis(result, {
     lessonTitle: exercise.title,
     levelName: exercise.levelName ?? null,
     instrumentName: exercise.instrumentName ?? null,
-  });
+  }) : { text: fallbackExplanation(result), source: "engine" as const };
 
   const saved = await recordAttempt({
     userId: user.id,

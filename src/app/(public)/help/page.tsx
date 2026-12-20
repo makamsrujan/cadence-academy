@@ -9,16 +9,16 @@ const FAQ = [
     a: "No. Cadence Academy is independent. We teach towards publicly available Trinity syllabuses, but we are not affiliated with Trinity, we do not book exams, and mock results are not Trinity results.",
   },
   {
-    q: "Why can I only enter certain grades?",
-    a: "Our platform policy requires evidence of the previous grade before unlocking the next one. It is our policy for teaching quality and fraud prevention - not a Trinity entry requirement. Upload a certificate and a reviewer will verify it.",
+    q: "Do I need a previous certificate to choose a level?",
+    a: "No. Choose a starting level that suits your experience. A published qualification-specific course and eligible paid subscription are still required to access its lessons.",
   },
   {
     q: "I already hold a higher grade. Can I start there?",
-    a: "Yes. Upload the certificate for the grade you hold for that instrument and request placement. Access is tracked per qualification and per instrument, so a piano certificate does not unlock violin.",
+    a: "Yes. You can choose a starting level without uploading a certificate. The selection does not confirm a course is available or establish examination eligibility.",
   },
   {
     q: "How accurate is the playing feedback?",
-    a: "MIDI input is compared note-by-note against the exercise and is the most reliable mode. Monophonic audio (single-line instruments and voice) uses pitch and onset tracking and is reliable in a quiet room. Polyphonic audio transcription is not offered, because we cannot validate it reliably.",
+    a: "MIDI input is compared note-by-note against the exercise and is the most reliable mode. Monophonic audio (single-line instruments and voice) uses pitch and onset tracking and is experimental, including in quiet rooms. Polyphonic audio transcription is not offered, because we cannot validate it reliably.",
   },
   {
     q: "Do you keep my recordings?",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { normalizeStripeEvent, verifyWebhookSignature } from "@/lib/billing/stripe";
+import { billingMode, isLiveChargingAllowed, normalizeStripeEvent, verifyWebhookSignature } from "@/lib/billing/stripe";
 import { applySubscriptionEvent } from "@/server/billing";
 
 export const runtime = "nodejs";
@@ -49,6 +49,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Malformed JSON." }, { status: 400 });
   }
 
+  const mode = billingMode();
+  if (mode === "unconfigured" || typeof event.livemode !== "boolean" || event.livemode !== (mode === "live")) {
+    return NextResponse.json({ error: "Webhook mode does not match the configured payment environment." }, { status: 400 });
+  }
+  if (mode === "live" && !isLiveChargingAllowed()) {
+    return NextResponse.json({ error: "Live billing is not authorised on this deployment." }, { status: 503 });
+  }
+
   const type = String(event.type ?? "");
   if (!HANDLED.has(type)) {
     return NextResponse.json({ received: true, ignored: type });
@@ -68,8 +76,8 @@ export async function POST(request: Request) {
 
   const result = await applySubscriptionEvent(normalized);
 
-  // 200 for genuinely unmatched events so the provider does not retry forever;
-  // the failure is recorded instead of being silently swallowed.
+  // Unmatched events are surfaced in the response; production reconciliation is
+  // still required before enabling billing.
   return NextResponse.json({
     received: true,
     eventType: type,

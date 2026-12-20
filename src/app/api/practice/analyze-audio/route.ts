@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const exercise = payload.exerciseId ? await getExercise(payload.exerciseId) : null;
+  const exercise = payload.exerciseId ? await getExercise(payload.exerciseId, user.role === "admin" || user.role === "reviewer") : null;
   if (!exercise) return NextResponse.json({ error: "Exercise not found." }, { status: 404 });
 
   const ctx = await getAccessContext(user);

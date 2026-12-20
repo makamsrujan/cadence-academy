@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { can } from "@/lib/auth/rbac";
+import { isFounder } from "@/lib/billing/founder";
 import { isBillingConfigured } from "@/lib/billing/stripe";
 import { getBusinessMetrics } from "@/server/analytics";
 import { requireUser } from "@/server/session";
@@ -13,7 +13,7 @@ function money(cents: number, currency: string): string {
 
 export default async function BusinessPage() {
   const user = await requireUser("/admin/business");
-  if (!can(user.role, "agent:read_metrics")) redirect("/app");
+  if (!isFounder(user)) redirect("/app");
   const metrics = await getBusinessMetrics();
   const billing = isBillingConfigured();
 
@@ -27,6 +27,7 @@ export default async function BusinessPage() {
             Generated {metrics.generatedAt.slice(0, 16).replace("T", " ")} from this deployment&apos;s own database.
           </p>
         </div>
+        <Link href="/api/admin/business-report" className="btn small ghost">Export CSV</Link>
         <span className={`badge ${billing ? "ok" : "warn"}`}>
           {billing ? "Payment provider configured" : "No payment provider configured"}
         </span>
@@ -35,7 +36,7 @@ export default async function BusinessPage() {
       <div className="grid three" style={{ marginBottom: "1.5rem" }}>
         {metrics.commercial.byCurrency.length === 0 ? (
           <div className="card flat">
-            <div className="eyebrow">Monthly recurring revenue</div>
+            <div className="eyebrow">Estimated monthly recurring revenue</div>
             <strong style={{ fontSize: "1.6rem" }}>-</strong>
             <p className="small muted" style={{ margin: "0.3rem 0 0" }}>
               No active paid subscriptions. Nothing is estimated in its place.
@@ -44,7 +45,7 @@ export default async function BusinessPage() {
         ) : (
           metrics.commercial.byCurrency.map((currency) => (
             <div className="card flat" key={currency.currency}>
-              <div className="eyebrow">MRR ({currency.currency})</div>
+              <div className="eyebrow">Estimated MRR ({currency.currency})</div>
               <strong style={{ fontSize: "1.6rem" }}>{money(currency.mrrCents, currency.currency)}</strong>
               <p className="small muted" style={{ margin: "0.3rem 0 0" }}>
                 {money(currency.arrCents, currency.currency)} annualised · {currency.activeSubscriptions} active
@@ -93,7 +94,7 @@ export default async function BusinessPage() {
                 <tr key={plan.code}>
                   <td>{plan.code}</td>
                   <td>{plan.interval}</td>
-                  <td>{money(plan.amountCents, "USD")}</td>
+                  <td>{money(plan.amountCents, plan.currency)}</td>
                   <td>{plan.subscribers}</td>
                 </tr>
               ))}
@@ -119,7 +120,7 @@ export default async function BusinessPage() {
               Resources: {metrics.content.resources.published} published, {metrics.content.resources.publishedWithoutLicense}{" "}
               published without a licence
             </li>
-            <li>{metrics.content.syllabus.requirements} verified requirements recorded</li>
+            <li>{metrics.content.syllabus.requirements} requirements recorded, including drafts</li>
           </ul>
           <p className="small muted" style={{ marginBottom: 0 }}>
             <Link href="/admin/coverage">Open coverage dashboard</Link>

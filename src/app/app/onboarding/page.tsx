@@ -29,6 +29,7 @@ export default async function OnboardingPage({
         analysisProfile: instruments.analysisProfile,
       })
       .from(instruments)
+      .where(eq(instruments.verification, "verified"))
       .orderBy(asc(instruments.sortOrder)),
     db
       .select({
@@ -69,9 +70,9 @@ export default async function OnboardingPage({
           <div className="card flat">
             <div className="eyebrow">Access rules</div>
             <p className="small muted" style={{ marginTop: "0.6rem", marginBottom: 0 }}>
-              Initial and Grade 1 are open entry. Every later grade needs an approved certificate for
-              the previous grade on the same instrument. Access is tracked separately per
-              qualification and instrument.
+              Choose a starting level without submitting a certificate. A selection is not proof of
+              exam eligibility; a published course and an eligible paid subscription are still required
+              for qualification-specific lessons.
             </p>
           </div>
           <div className="notice">

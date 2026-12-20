@@ -4,7 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { courses, mockAnswers, mockAttempts, mockExams, mockItems } from "@/db/schema";
-import { evaluateCourseAccess } from "@/lib/access";
+import { evaluateMockAccess } from "@/lib/access";
 import { getAccessContext } from "@/server/access";
 import { requireUser } from "@/server/session";
 
@@ -36,19 +36,13 @@ export async function submitMockAction(formData: FormData) {
     .where(eq(mockExams.id, mockId))
     .limit(1);
 
-  if (!row || row.exam.status !== "published") redirect("/app/mocks");
-
-  if (row.courseId) {
-    const ctx = await getAccessContext(user);
-    const access = evaluateCourseAccess(ctx, {
-      id: row.courseId,
-      familyId: row.familyId as string,
-      instrumentId: row.instrumentId as string,
-      levelId: row.levelId as string,
-      status: row.courseStatus as "published",
-    });
-    if (!access.allowed) redirect(`/app/mocks/${mockId}?error=${encodeURIComponent("This mock exam requires premium access on your account.")}`);
-  }
+  if (!row) redirect("/app/mocks");
+  const ctx = await getAccessContext(user);
+  const course = row.courseId && row.familyId && row.levelId && row.courseStatus ? {
+    id: row.courseId, familyId: row.familyId, instrumentId: row.instrumentId,
+    levelId: row.levelId, status: row.courseStatus,
+  } : null;
+  if (!evaluateMockAccess(ctx, row.exam, course).allowed) redirect(`/app/mocks/${mockId}?error=${encodeURIComponent("This assessment is not available on your account.")}`);
 
   const items = await db
     .select()
@@ -64,7 +58,8 @@ export async function submitMockAction(formData: FormData) {
     maxScore += item.marks;
     const raw = formData.get(`item-${item.id}`);
     const selected = raw === null || raw === "" ? null : Number(raw);
-    const correctIndex = (item.answerKey as { correctIndex?: number } | null)?.correctIndex;
+    const key = item.answerKey as { correctIndex?: number; explanation?: string } | null;
+    const correctIndex = key?.correctIndex;
 
     if (item.type === "multiple_choice" && typeof correctIndex === "number") {
       const correct = selected === correctIndex;
@@ -73,9 +68,7 @@ export async function submitMockAction(formData: FormData) {
         itemId: item.id,
         response: { selectedIndex: selected },
         awarded: correct ? item.marks : 0,
-        feedback: correct
-          ? "Correct."
-          : `Not quite. The expected answer was "${item.options?.[correctIndex] ?? "not recorded"}".`,
+        feedback: `${correct ? "Correct." : `Not quite. The expected answer was "${item.options?.[correctIndex] ?? "not recorded"}".`}${typeof key?.explanation === "string" ? ` ${key.explanation.slice(0, 500)}` : ""}`,
       });
     } else {
       graded.push({

@@ -26,12 +26,11 @@ export default function TermsPage() {
         examinations, do not predict Trinity marks, and confer no qualification.
       </p>
 
-      <h2 style={{ marginTop: "1.5rem" }}>3. Grade access</h2>
+      <h2 style={{ marginTop: "1.5rem" }}>3. Course access</h2>
       <p className="small">
-        Access to a grade is a platform policy. It requires an active subscription and a grade
-        entitlement, which is granted for open-entry levels, on approval of a certificate for the
-        previous level, or by an administrator. This policy is ours and is not a Trinity entry
-        requirement.
+        Published courses require an active premium subscription. Learners may select a starting
+        level without supplying a previous certificate.
+        A selection does not confirm examination eligibility or guarantee a course is published.
       </p>
 
       <h2 style={{ marginTop: "1.5rem" }}>4. Subscriptions</h2>
@@ -45,7 +44,7 @@ export default function TermsPage() {
       <p className="small">
         Microphone or MIDI capture requires your explicit consent each time you start a practice
         session. Audio is analysed to produce feedback; it is retained only if you keep the attempt,
-        and can be deleted. Certificates are stored securely, used solely to verify grade access, and
+        and can be deleted. Certificates are stored securely for optional learner records, and
         are visible to you and to the reviewer handling the request. Automated systems may classify a
         document but never approve it.
       </p>

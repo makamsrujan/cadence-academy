@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { studentProfiles, tutorMemories, tutorMessages, tutorSessions } from "@/db/schema";
 import { askTutor } from "@/lib/ai/tutor";
 import { suggestDemo } from "@/lib/demo/piano";
 import { rateLimit } from "@/lib/rate-limit";
-import { evaluateCourseAccess } from "@/lib/access";
+import { evaluateLessonAccess } from "@/lib/access";
 import { getAccessContext } from "@/server/access";
 import { getCurrentUser } from "@/server/session";
 import { getLessonForTutor } from "@/server/tutor-context";
@@ -39,15 +39,20 @@ export async function POST(request: Request) {
   if (!context) return NextResponse.json({ error: "Lesson not found." }, { status: 404 });
 
   const ctx = await getAccessContext(user);
-  const access = evaluateCourseAccess(ctx, {
+  const access = evaluateLessonAccess(ctx, {
     id: context.row.course.id,
     familyId: context.row.course.familyId,
     instrumentId: context.row.course.instrumentId,
     levelId: context.row.course.levelId,
     status: context.row.course.status,
-  });
+  }, context.row.lesson.status);
   if (!access.allowed) {
     return NextResponse.json({ error: "This lesson is not available on your account." }, { status: 403 });
+  }
+
+  if (context.row.course.status !== "published" || context.row.lesson.status !== "published" ||
+      !context.requirements.length || context.requirements.some((requirement) => !requirement.isOfficial || requirement.reviewStatus !== "educator_approved" || requirement.documentVerification !== "verified")) {
+    return NextResponse.json({ error: "Tutor access requires published lesson materials and reviewed, verified syllabus references." }, { status: 403 });
   }
 
   const db = await getDb();
@@ -57,7 +62,7 @@ export async function POST(request: Request) {
     const [owned] = await db
       .select({ id: tutorSessions.id })
       .from(tutorSessions)
-      .where(and(eq(tutorSessions.id, sessionId), eq(tutorSessions.userId, user.id)))
+      .where(and(eq(tutorSessions.id, sessionId), eq(tutorSessions.userId, user.id), eq(tutorSessions.lessonId, lessonId)))
       .limit(1);
     if (!owned) sessionId = undefined;
   }
@@ -74,13 +79,13 @@ export async function POST(request: Request) {
     .select({ role: tutorMessages.role, content: tutorMessages.content })
     .from(tutorMessages)
     .where(eq(tutorMessages.sessionId, sessionId))
-    .orderBy(asc(tutorMessages.createdAt))
+    .orderBy(desc(tutorMessages.createdAt))
     .limit(12);
 
   const reply = await askTutor({
     grounding: context.grounding,
     question,
-    history: history
+    history: history.reverse()
       .filter((message) => message.role === "user" || message.role === "assistant")
       .map((message) => ({ role: message.role as "user" | "assistant", content: message.content })),
   });

@@ -48,8 +48,8 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                 View plans
               </Link>
             ) : (
-              <Link href="/app/certificates" className="btn">
-                Upload a certificate
+              <Link href="/app/onboarding" className="btn">
+                Choose a starting level
               </Link>
             )}
             <Link href="/app/practice" className="btn ghost">

@@ -22,10 +22,12 @@ export function TutorPanel({
   lessonId,
   lessonTitle,
   demoIds,
+  voiceAllowed,
 }: {
   lessonId: string;
   lessonTitle: string;
   demoIds: string[];
+  voiceAllowed: boolean;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -207,6 +209,7 @@ export function TutorPanel({
   }
 
   function listen() {
+    if (!voiceAllowed) return;
     if (stage === "listening") {
       recorderRef.current?.state === "recording" && recorderRef.current.stop();
       recognitionRef.current?.stop();
@@ -295,12 +298,13 @@ export function TutorPanel({
           className="btn small ghost"
           onClick={listen}
           aria-pressed={stage === "listening"}
+          disabled={!voiceAllowed}
         >
           {stage === "listening" ? "Stop" : "Ask by voice"}
         </button>
       </form>
       <p className="small muted" style={{ margin: "0.35rem 0 0" }}>
-        {voiceMode === "server"
+        {!voiceAllowed ? "Classroom microphone input is disabled in your account settings." : voiceMode === "server"
           ? "Recordings are sent to the configured speech provider and not stored by this platform."
           : voiceMode === "browser"
             ? "Using your browser's built-in speech recognition; audio does not reach this platform."

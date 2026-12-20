@@ -68,19 +68,17 @@ docs/                    design and status documentation
 
 ### Access model
 
-Four independent dimensions, always evaluated on the server by
+Three independent dimensions, always evaluated on the server by
 `evaluateCourseAccess` / `evaluateExerciseAccess`:
 
 1. **Billing** - subscription status, plan active flag and current period end.
-2. **Grade entitlement** - platform policy, not a Trinity rule. A grade unlocks from an
-   approved prior-grade certificate or an explicit entry/placement grant.
-3. **Publication** - unpublished content is staff-preview only.
-4. **Operator flag** - the general (non-Trinity) practice experience can be closed without
+2. **Publication** - unpublished content is staff-preview only.
+3. **Operator flag** - the general (non-Trinity) practice experience can be closed without
    touching code; Trinity-aligned practice still follows the course gate.
 
-Certificates are uploaded, stored with magic-byte validation and a 10 MB cap, and reviewed
-by a human. AI may classify but never decide: approval is the only path that writes an
-entitlement, and it requires a reviewer role plus a documented reason for rejection.
+Learners may choose levels for their profile without certificates. Premium covers published
+courses across levels. Certificates are optional records reviewed by a human; they do not grant a
+subscription or restrict access to published courses.
 
 ### Syllabus integrity
 

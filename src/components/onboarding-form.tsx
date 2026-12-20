@@ -80,8 +80,8 @@ export function OnboardingForm({
           ))}
         </select>
         <span className="small muted">
-          Open-entry levels unlock immediately. Later grades require an approved certificate for the
-          previous grade - our policy, not a Trinity requirement.
+          Choose the level that fits your experience; no previous certificate is required.
+          Selection does not confirm a course is available or grant a paid subscription.
         </span>
       </div>
 

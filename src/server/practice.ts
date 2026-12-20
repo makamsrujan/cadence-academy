@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   analysisResults,
@@ -29,7 +29,7 @@ export type ExerciseRow = {
   status: string;
 };
 
-export async function listExercises(): Promise<ExerciseRow[]> {
+export async function listExercises(includeDraftForStaff = false): Promise<ExerciseRow[]> {
   const db = await getDb();
   const rows = await db
     .select({
@@ -49,18 +49,27 @@ export async function listExercises(): Promise<ExerciseRow[]> {
     .leftJoin(instruments, eq(instruments.id, practiceExercises.instrumentId))
     .leftJoin(levels, eq(levels.id, practiceExercises.levelId))
     .leftJoin(courses, eq(courses.id, practiceExercises.courseId))
-    .where(eq(practiceExercises.status, "published"))
+    .where(includeDraftForStaff ? inArray(practiceExercises.status, ["published", "draft", "in_review", "approved"]) : eq(practiceExercises.status, "published"))
     .orderBy(desc(practiceExercises.createdAt));
   return rows.map((row) => ({ ...row, reference: toReferenceScore(row.reference) }));
 }
 
 export async function listAccessibleExercises(ctx: AccessContext, freePracticeEnabled: boolean): Promise<ExerciseRow[]> {
-  const all = await listExercises();
-  return all.filter((exercise) => evaluateExerciseAccess(ctx, exercise, exercise.course, { freePracticeEnabled }).allowed);
+  const staff = ctx.actor?.role === "admin" || ctx.actor?.role === "reviewer";
+  const all = await listExercises(staff);
+  return all.filter((exercise) => (exercise.status === "published" || staff) && evaluateExerciseAccess(ctx, exercise, exercise.course, { freePracticeEnabled }).allowed);
 }
 
-export async function getExercise(id: string): Promise<ExerciseRow | null> {
-  const all = await listExercises();
+/** Return only exercises linked to this lesson's course and syllabus requirements. */
+export async function listLessonExercises(ctx: AccessContext, freePracticeEnabled: boolean, courseId: string, requirementIds: string[]): Promise<ExerciseRow[]> {
+  if (!requirementIds.length) return [];
+  const allowed = await listAccessibleExercises(ctx, freePracticeEnabled);
+  const requirements = new Set(requirementIds);
+  return allowed.filter((exercise) => exercise.courseId === courseId && !!exercise.requirementId && requirements.has(exercise.requirementId));
+}
+
+export async function getExercise(id: string, includeDraftForStaff = false): Promise<ExerciseRow | null> {
+  const all = await listExercises(includeDraftForStaff);
   return all.find((exercise) => exercise.id === id) ?? null;
 }
 
@@ -149,10 +158,12 @@ export async function listAttempts(userId: string, limit = 10) {
       sessionId: practiceSessions.id,
       startedAt: practiceSessions.startedAt,
       source: practiceSessions.source,
+      exerciseId: practiceSessions.exerciseId,
       exerciseTitle: practiceExercises.title,
       summary: analysisResults.summary,
       confidence: analysisResults.confidence,
       metrics: analysisResults.metrics,
+      issues: analysisResults.issues,
       recordingPath: practiceSessions.recordingPath,
     })
     .from(practiceSessions)

@@ -18,7 +18,7 @@ export async function getAccessContext(user: SessionUser | null): Promise<Access
     .select({
       status: subscriptions.status,
       currentPeriodEnd: subscriptions.currentPeriodEnd,
-      planActive: plans.active,
+      planId: plans.id,
     })
     .from(subscriptions)
     .leftJoin(plans, eq(plans.id, subscriptions.planId))
@@ -30,7 +30,8 @@ export async function getAccessContext(user: SessionUser | null): Promise<Access
     ? {
         status: latest.status,
         currentPeriodEnd: latest.currentPeriodEnd,
-        planActive: latest.planActive ?? false,
+        // Plans hidden from new sales still cover existing paid periods.
+        planActive: latest.planId !== null,
       }
     : null;
 

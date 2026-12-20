@@ -37,8 +37,8 @@ export default async function HomePage() {
             </div>
             <p className="small muted" style={{ marginTop: "1.5rem", maxWidth: "52ch" }}>
               Cadence Academy is an independent platform. We are not Trinity College London and we
-              do not enter candidates for official examinations. Grade access follows our own
-              published policy, not a Trinity requirement.
+              do not enter candidates for official examinations. You can choose your own starting
+              level; a previous certificate is not required to study here.
             </p>
           </div>
           <aside className="hero-aside" aria-label="How the academy works">

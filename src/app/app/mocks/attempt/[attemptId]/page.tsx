@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { mockAnswers, mockAttempts, mockExams, mockItems } from "@/db/schema";
+import { courses, mockAnswers, mockAttempts, mockExams, mockItems } from "@/db/schema";
+import { evaluateMockAccess } from "@/lib/access";
+import { getAccessContext } from "@/server/access";
 import { requireUser } from "@/server/session";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +26,9 @@ export default async function MockResultPage({
     .limit(1);
 
   if (!row) notFound();
+  const [course] = row.exam.courseId ? await db.select().from(courses).where(eq(courses.id, row.exam.courseId)).limit(1) : [];
+  const access = evaluateMockAccess(await getAccessContext(user), row.exam, course ?? null);
+  if (!access.allowed) notFound();
 
   const answers = await db
     .select({
@@ -55,7 +60,7 @@ export default async function MockResultPage({
           <div className="eyebrow">Unofficial result</div>
           <h1 style={{ fontSize: "2rem", marginTop: "0.3rem" }}>{exam.title}</h1>
         </div>
-        <span className="badge warn">Not a Trinity result</span>
+        <div className="row"><span className="badge warn">Not a Trinity result</span>{access.reason === "staff_preview" && <span className="badge warn">Staff preview · draft</span>}</div>
       </div>
 
       <div className="grid cols-3">

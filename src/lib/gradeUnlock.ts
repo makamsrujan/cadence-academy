@@ -23,14 +23,14 @@ export type VerifiedCertificate = {
 export type UnlockState = {
   level: LevelRow;
   unlocked: boolean;
-  unlockedBy: "entry_point" | "certificate" | "admin_grant" | "not_applicable" | "locked";
+  unlockedBy: "entry_point" | "certificate" | "admin_grant" | "not_applicable" | "locked" | "self_selected";
   requires: LevelRow | null;
   explanation: string;
 };
 
 /**
- * Levels without a progression rank (diplomas, certificates, awards) are never
- * auto-chained from Grade 8. They are unlocked by their own explicit rule.
+ * Every catalogued level may be selected without a previous certificate. This is
+ * a learning preference, not exam eligibility, a published course, or payment.
  */
 export function computeUnlockState(input: {
   levels: LevelRow[];
@@ -40,98 +40,10 @@ export function computeUnlockState(input: {
   familyId: string;
   instrumentId: string;
 }): UnlockState[] {
-  const byId = new Map(input.levels.map((level) => [level.id, level]));
-  const approvedLinks = new Set(
-    input.certificates
-      .filter(
-        (cert) =>
-          cert.status === "approved" &&
-          cert.familyId === input.familyId &&
-          (cert.instrumentId === null || cert.instrumentId === input.instrumentId),
-      )
-      .map((cert) => cert.levelId),
-  );
   const granted = new Set(input.adminGrantedLevelIds);
-
-  return input.levels.map((level) => {
-    if (granted.has(level.id)) {
-      return {
-        level,
-        unlocked: true,
-        unlockedBy: "admin_grant",
-        requires: null,
-        explanation: "Granted directly by an administrator.",
-      };
-    }
-
-    if (level.kind !== "grade" || level.progressionRank === null) {
-      const rule = input.rules.find((r) => r.levelId === level.id);
-      if (rule?.isEntryPoint) {
-        return {
-          level,
-          unlocked: true,
-          unlockedBy: "entry_point",
-          requires: null,
-          explanation: "Open entry qualification.",
-        };
-      }
-      return {
-        level,
-        unlocked: false,
-        unlockedBy: "not_applicable",
-        requires: null,
-        explanation:
-          "This qualification does not follow the graded progression. Ask support to confirm eligibility.",
-      };
-    }
-
-    const rule = input.rules.find((r) => r.levelId === level.id);
-    if (rule?.isEntryPoint) {
-      return {
-        level,
-        unlocked: true,
-        unlockedBy: "entry_point",
-        requires: null,
-        explanation: "Eligible starting grade.",
-      };
-    }
-
-    const previous = input.levels
-      .filter((candidate) => candidate.kind === "grade" && candidate.progressionRank !== null)
-      .filter((candidate) => (candidate.progressionRank as number) < (level.progressionRank as number))
-      .sort((a, b) => (b.progressionRank as number) - (a.progressionRank as number))[0];
-
-    if (!previous) {
-      return {
-        level,
-        unlocked: true,
-        unlockedBy: "entry_point",
-        requires: null,
-        explanation: "First grade in the progression.",
-      };
-    }
-
-    const previousLevelId = (rule?.config?.previousLevelId as string | undefined) ?? previous.id;
-    const requires = byId.get(previousLevelId) ?? previous;
-
-    if (approvedLinks.has(requires.id)) {
-      return {
-        level,
-        unlocked: true,
-        unlockedBy: "certificate",
-        requires,
-        explanation: `Unlocked by an approved ${requires.name} certificate.`,
-      };
-    }
-
-    return {
-      level,
-      unlocked: false,
-      unlockedBy: "locked",
-      requires,
-      explanation: `Upload your ${requires.name} certificate to request access.`,
-    };
-  });
+  return input.levels.map((level) => granted.has(level.id)
+    ? { level, unlocked: true, unlockedBy: "admin_grant", requires: null, explanation: "Granted directly by an administrator." }
+    : { level, unlocked: true, unlockedBy: "self_selected", requires: null, explanation: "Choose this starting level without uploading a certificate. Course availability and paid access are checked separately." });
 }
 
 export function nextLevel(levels: LevelRow[], current: LevelRow): LevelRow | null {

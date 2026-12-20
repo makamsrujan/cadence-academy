@@ -31,9 +31,8 @@ export default async function AdminCertificatesPage({
       </div>
 
       <div className="notice" style={{ marginBottom: "1.25rem" }}>
-        Grade unlocking is our own policy, not a Trinity requirement. Approval grants access to the
-        certified level and the next level in the same instrument pathway; the learner still needs an
-        active subscription. AI classification may assist, but only a human reviewer can approve.
+        Certificates are optional learner records and do not determine course access. AI
+        classification may assist, but only a human reviewer can approve a submission.
       </div>
 
       {error && (

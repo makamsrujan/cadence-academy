@@ -51,6 +51,7 @@ export async function getBusinessMetrics() {
       planId: subscriptions.planId,
       status: subscriptions.status,
       createdAt: subscriptions.createdAt,
+      currentPeriodEnd: subscriptions.currentPeriodEnd,
       cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd,
     }).from(subscriptions),
     db.select({ role: users.role }).from(users).where(isNull(users.deletedAt)),
@@ -137,8 +138,8 @@ export async function getBusinessMetrics() {
       failedAgentWebhookDeliveries: webhookFailures[0]?.n ?? 0,
     },
     caveats: [
-      "No payment provider is connected on this deployment, so every figure is derived from local subscription records and configured plan prices. No money has been settled here.",
-      "Revenue counts only subscriptions whose stored status is active; trials, past-due and cancelled rows are reported separately.",
+      "Estimates use local subscription records and current configured plan prices, not collected payments. Test and live records cannot yet be separated; do not treat these figures as settled revenue.",
+      "The recurring estimate counts stored active subscriptions with an unexpired period; trials, past-due and cancelled rows are reported separately. Historical price changes are not reconciled.",
       "Support-ticket volume and application error rates are not yet instrumented, so they are absent rather than estimated.",
     ],
   };

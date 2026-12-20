@@ -2,8 +2,8 @@
  * Revenue maths from local records. Pure so the numbers can be tested and so the
  * dashboard cannot quietly substitute a different formula.
  *
- * Only `active` subscriptions produce revenue. Trials are counted but not billed;
- * past_due subscriptions are kept visible because they are recoverable revenue.
+ * Estimates use currently configured prices and active, unexpired subscription
+ * rows. They do not represent collected payments or reconciled provider data.
  */
 export type MetricPlan = {
   id: string;
@@ -18,6 +18,7 @@ export type MetricSubscription = {
   planId: string | null;
   status: "incomplete" | "trialing" | "active" | "past_due" | "canceled" | "expired" | "paused";
   createdAt: Date;
+  currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
 };
 
@@ -28,14 +29,14 @@ export type RevenueSummary = {
   pastDueSubscriptions: number;
   canceledSubscriptions: number;
   endingSoon: number;
-  planBreakdown: Array<{ code: string; interval: string; amountCents: number; subscribers: number }>;
+  planBreakdown: Array<{ code: string; interval: string; amountCents: number; currency: string; subscribers: number }>;
 };
 
 function monthlyCents(plan: MetricPlan): number {
   return plan.interval === "year" ? Math.round(plan.amountCents / 12) : plan.amountCents;
 }
 
-export function computeRevenue(plans: MetricPlan[], subscriptions: MetricSubscription[]): RevenueSummary {
+export function computeRevenue(plans: MetricPlan[], subscriptions: MetricSubscription[], now = new Date()): RevenueSummary {
   const planById = new Map(plans.map((plan) => [plan.id, plan]));
   const currencyTotals = new Map<string, { mrrCents: number; active: number }>();
   const planCounts = new Map<string, number>();
@@ -53,9 +54,9 @@ export function computeRevenue(plans: MetricPlan[], subscriptions: MetricSubscri
     if (subscription.cancelAtPeriodEnd && (subscription.status === "active" || subscription.status === "trialing")) {
       endingSoon += 1;
     }
-    if (subscription.status !== "active" || !subscription.planId) continue;
+    if (subscription.status !== "active" || !subscription.planId || !subscription.currentPeriodEnd || !Number.isFinite(subscription.currentPeriodEnd.getTime()) || subscription.currentPeriodEnd <= now) continue;
     const plan = planById.get(subscription.planId);
-    if (!plan || !plan.active) continue;
+    if (!plan) continue;
 
     active += 1;
     const current = currencyTotals.get(plan.currency) ?? { mrrCents: 0, active: 0 };
@@ -80,11 +81,12 @@ export function computeRevenue(plans: MetricPlan[], subscriptions: MetricSubscri
     canceledSubscriptions: canceled,
     endingSoon,
     planBreakdown: plans
-      .filter((plan) => plan.active)
+      .filter((plan) => plan.active || (planCounts.get(plan.code) ?? 0) > 0)
       .map((plan) => ({
         code: plan.code,
         interval: plan.interval,
         amountCents: plan.amountCents,
+        currency: plan.currency,
         subscribers: planCounts.get(plan.code) ?? 0,
       })),
   };

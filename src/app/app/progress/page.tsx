@@ -18,12 +18,16 @@ import {
 } from "@/db/schema";
 import { requireUser } from "@/server/session";
 import { comparePracticeAttempts } from "@/lib/practice/analytics";
+import { getAccessContext } from "@/server/access";
+import { isSubscriptionActive } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProgressPage() {
   const user = await requireUser("/app/progress");
   const db = await getDb();
+  const access = await getAccessContext(user);
+  const premium = isSubscriptionActive(access.subscription, access.now) || user.role === "admin" || user.role === "reviewer";
 
   const [progress, attempts, mocks, grants, bookmarks] = await Promise.all([
     db
@@ -98,11 +102,12 @@ export default async function ProgressPage() {
   ]);
 
   const completed = progress.filter((row) => row.state === "completed").length;
-  const confidences = attempts.map((row) => row.confidence === null ? NaN : Number(row.confidence)).filter((value) => Number.isFinite(value) && value >= 0 && value <= 1);
+  const visibleAttempts = premium ? attempts : attempts.slice(0, 6);
+  const confidences = visibleAttempts.map((row) => row.confidence === null ? NaN : Number(row.confidence)).filter((value) => Number.isFinite(value) && value >= 0 && value <= 1);
   const averageConfidence = confidences.length
     ? Math.round((confidences.reduce((sum, value) => sum + value, 0) / confidences.length) * 100)
     : null;
-  const comparisons = comparePracticeAttempts(attempts);
+  const comparisons = premium ? comparePracticeAttempts(attempts) : [];
 
   return (
     <>
@@ -115,18 +120,18 @@ export default async function ProgressPage() {
 
       <div className="grid cols-3">
         <div className="card flat">
-          <div className="eyebrow">Completed in recent lessons</div>
+          <div className="eyebrow">Reviewed in recent lessons</div>
           <div className="numbered">{completed}</div>
         </div>
         <div className="card flat">
           <div className="eyebrow">Recent practice attempts</div>
-          <div className="numbered">{attempts.length}</div>
+          <div className="numbered">{visibleAttempts.length}</div>
         </div>
         <div className="card flat">
           <div className="eyebrow">Average signal confidence</div>
           <div className="numbered">{averageConfidence === null ? "-" : `${averageConfidence}%`}</div>
           <p className="small muted" style={{ marginBottom: 0 }}>
-            Based on available confidence values from the latest 20 attempts. Confidence describes how reliable the recording was, not how good the performance was.
+            Based on available confidence values from the latest {premium ? 20 : 6} attempts. Confidence describes how reliable the recording was, not how good the performance was.
           </p>
         </div>
       </div>
@@ -136,7 +141,7 @@ export default async function ProgressPage() {
         {progress.length === 0 ? (
           <p className="small muted">
             No lesson activity recorded yet. Progress is written when you complete a lesson, never
-            pre-filled.
+            pre-filled. A reviewed lesson is not a mastery assessment.
           </p>
         ) : (
           <table className="data">
@@ -154,7 +159,7 @@ export default async function ProgressPage() {
                 <tr key={row.id}>
                   <td className="small">{row.courseTitle ?? "-"}</td>
                   <td>{row.lessonTitle ?? "-"}</td>
-                  <td className="small">{row.state.replace("_", " ")}</td>
+                  <td className="small">{row.state === "completed" ? "reviewed" : row.state.replace("_", " ")}</td>
                   <td>
                     <div className="progress-track" style={{ width: 110 }} aria-hidden="true">
                       <span style={{ width: `${row.percent}%` }} />
@@ -171,7 +176,7 @@ export default async function ProgressPage() {
       <section style={{ marginTop: "2rem" }}>
         <h2 style={{ fontSize: "1.3rem" }}>Practice comparisons</h2>
         <p className="small muted">From your latest 20 attempts. Comparisons use the same exercise and recorded input category, and include results with at least 70% signal confidence. MIDI, computer and on-screen keyboard attempts share one category. Note accuracy is application feedback, not an examination mark or a measure of overall musicianship.</p>
-        {comparisons.length === 0 ? (
+        {!premium ? <p className="small muted">Detailed comparisons are available with premium membership.</p> : comparisons.length === 0 ? (
           <p className="small muted">No comparable note-accuracy results yet. Complete a practice attempt to start tracking.</p>
         ) : (
           <div className="grid cols-3">
@@ -197,7 +202,7 @@ export default async function ProgressPage() {
           </p>
         ) : (
           <div className="stack">
-            {attempts.map((row) => (
+            {visibleAttempts.map((row) => (
               <div key={row.id} className="card flat">
                 <div className="spread">
                   <strong>{row.exerciseTitle ?? "Exercise removed"}</strong>
@@ -259,9 +264,9 @@ export default async function ProgressPage() {
 
       <div className="split" style={{ marginTop: "2rem" }}>
         <div>
-          <h2 style={{ fontSize: "1.3rem" }}>Unlocked grades</h2>
+          <h2 style={{ fontSize: "1.3rem" }}>Selected levels</h2>
           {grants.length === 0 ? (
-            <p className="small muted">None yet. Enrol in an entry level or upload a verified certificate.</p>
+            <p className="small muted">None yet. Choose a starting level in onboarding.</p>
           ) : (
             <ul className="list">
               {grants.map((grant) => (

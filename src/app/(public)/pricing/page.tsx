@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { listPublishedPlans } from "@/server/catalogue";
 import { getDb } from "@/db/client";
 import { getFlags } from "@/lib/features";
-import { isBillingConfigured } from "@/lib/billing/stripe";
+import { checkoutBlockedReason, isBillingConfigured } from "@/lib/billing/stripe";
 
 export const metadata: Metadata = { title: "Plans" };
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ function money(cents: number, currency: string) {
 export default async function PricingPage() {
   const db = await getDb();
   const [plans, flags] = await Promise.all([listPublishedPlans(), getFlags(db)]);
-  const billingReady = isBillingConfigured();
+  const billingReady = isBillingConfigured() && !checkoutBlockedReason();
   const pricesApproved = process.env.PUBLIC_PRICING_APPROVED === "true";
 
   return (
@@ -23,9 +23,9 @@ export default async function PricingPage() {
       <div className="eyebrow">Membership</div>
       <h1 style={{ marginTop: "0.5rem" }}>Plans</h1>
       <p className="lede" style={{ marginTop: "1rem" }}>
-        One membership covers the academy. Grade access is separate from billing: a subscription
-        opens the content you are entitled to study, and grade entitlements are earned through
-        certificates or granted by an administrator.
+        Premium membership covers published courses across supported instruments and levels.
+        You may choose a starting level without presenting a previous certificate. Course
+        availability depends on publication and review.
       </p>
 
       <div className="grid cols-2" style={{ marginTop: "2.5rem", alignItems: "stretch" }}>
@@ -67,8 +67,9 @@ export default async function PricingPage() {
         <div className="card flat">
           <h3>What membership includes</h3>
           <p className="small muted">
-            Syllabus-mapped AI video courses, the lesson tutor, instrument listening in the practice
-            studio, grade-specific resources, and unofficial mock examinations.
+            Premium features include published lessons, eligible practice exercises and unofficial
+            assessments as they become available. AI tutoring and authorised resources depend on
+            configuration, review and licensing.
           </p>
         </div>
         <div className="card flat">

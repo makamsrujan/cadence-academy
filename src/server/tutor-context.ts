@@ -11,6 +11,7 @@ import {
   modules,
   qualificationFamilies,
   syllabusRequirements,
+  syllabusDocuments,
   tutorPersonas,
 } from "@/db/schema";
 import type { TutorGrounding } from "@/lib/ai/tutor";
@@ -46,9 +47,13 @@ export async function getLessonForTutor(lessonId: string) {
       section: syllabusRequirements.section,
       statement: syllabusRequirements.statement,
       pageRef: syllabusRequirements.pageRef,
+      reviewStatus: syllabusRequirements.reviewStatus,
+      isOfficial: syllabusRequirements.isOfficial,
+      documentVerification: syllabusDocuments.verification,
     })
     .from(lessonRequirementCoverage)
     .innerJoin(syllabusRequirements, eq(syllabusRequirements.id, lessonRequirementCoverage.requirementId))
+    .innerJoin(syllabusDocuments, eq(syllabusDocuments.id, syllabusRequirements.documentId))
     .where(eq(lessonRequirementCoverage.lessonId, lessonId));
 
   const [persona] = await db

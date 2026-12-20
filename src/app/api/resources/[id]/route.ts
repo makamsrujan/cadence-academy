@@ -6,6 +6,7 @@ import { isSubscriptionActive } from "@/lib/access";
 import { getAccessContext } from "@/server/access";
 import { getCurrentUser } from "@/server/session";
 import { readPrivateFile } from "@/server/storage";
+import { permitsResource } from "@/lib/resource-rights";
 
 /**
  * Resource bytes are served only to a subscriber with an active plan. The check
@@ -29,6 +30,13 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       mimeType: resources.mimeType,
       status: resources.status,
       downloadAllowed: contentLicenses.downloadAllowed,
+      licenceType: contentLicenses.licenceType,
+      rightsHolder: contentLicenses.rightsHolder,
+      territory: contentLicenses.territory,
+      validFrom: contentLicenses.validFrom,
+      validTo: contentLicenses.validTo,
+      terms: contentLicenses.terms,
+      evidenceUrl: contentLicenses.evidenceUrl,
     })
     .from(resources)
     .leftJoin(contentLicenses, eq(contentLicenses.id, resources.licenseId))
@@ -40,8 +48,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   }
 
   const wantsDownload = new URL(request.url).searchParams.get("download") === "1";
-  if (wantsDownload && !row.downloadAllowed) {
-    return NextResponse.json({ error: "The licence for this resource does not permit download." }, { status: 403 });
+  if (!permitsResource(row, wantsDownload ? "download" : "view")) {
+    return NextResponse.json({ error: "This resource is not available under its recorded licence." }, { status: 403 });
   }
 
   let bytes: Uint8Array;

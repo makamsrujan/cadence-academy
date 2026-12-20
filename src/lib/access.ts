@@ -55,7 +55,7 @@ export function isSubscriptionActive(
 ): boolean {
   if (!subscription || !subscription.planActive) return false;
   if (!ACTIVE_STATUSES.has(subscription.status)) return false;
-  if (subscription.currentPeriodEnd && subscription.currentPeriodEnd.getTime() <= now.getTime()) {
+  if (!subscription.currentPeriodEnd || !Number.isFinite(subscription.currentPeriodEnd.getTime()) || subscription.currentPeriodEnd.getTime() <= now.getTime()) {
     return false;
   }
   return true;
@@ -94,11 +94,35 @@ export function evaluateCourseAccess(ctx: AccessContext, course: CourseRef): Acc
     return { allowed: false, reason: "subscription_required", showPaywall: true };
   }
 
-  if (!hasGradeAccess(ctx, course)) {
-    return { allowed: false, reason: "grade_locked", showPaywall: false };
-  }
-
+  // Premium membership covers published courses across instruments and levels.
+  // Chosen levels remain useful for personalisation, not as a paywall.
   return { allowed: true, reason: "ok", showPaywall: false };
+}
+
+/** A published course does not make its draft or retired lessons public. */
+export function evaluateLessonAccess(ctx: AccessContext, course: CourseRef, lessonStatus: string): AccessDecision {
+  const access = evaluateCourseAccess(ctx, course);
+  if (!access.allowed) return access;
+  if (lessonStatus === "published") return access;
+  if ((ctx.actor?.role === "admin" || ctx.actor?.role === "reviewer") && lessonStatus !== "retired") {
+    return { allowed: true, reason: "staff_preview", showPaywall: false };
+  }
+  return { allowed: false, reason: "not_published", showPaywall: false };
+}
+
+/** Only clearly labelled general samples are free; all course mocks inherit course access. */
+export function evaluateMockAccess(ctx: AccessContext, exam: { status: string; courseId: string | null; isSample: boolean }, course: CourseRef | null): AccessDecision {
+  if (exam.courseId) {
+    if (!course || course.id !== exam.courseId) return { allowed: false, reason: "not_published", showPaywall: false };
+    const access = evaluateCourseAccess(ctx, course);
+    if (!access.allowed) return access;
+    if (exam.status === "published") return access;
+    if (exam.status !== "retired" && (ctx.actor?.role === "admin" || ctx.actor?.role === "reviewer")) return { allowed: true, reason: "staff_preview", showPaywall: false };
+    return { allowed: false, reason: "not_published", showPaywall: false };
+  }
+  if (exam.status !== "published") return { allowed: false, reason: "not_published", showPaywall: false };
+  if (!exam.isSample) return { allowed: false, reason: "not_published", showPaywall: false };
+  return ctx.actor ? { allowed: true, reason: "ok", showPaywall: false } : { allowed: false, reason: "auth_required", showPaywall: false };
 }
 
 /**

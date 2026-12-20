@@ -23,8 +23,8 @@ export default async function CoursesPage() {
 
       {!ctx.subscription && (
         <div className="notice" style={{ marginBottom: "1.5rem" }}>
-          <strong>No active plan.</strong> Courses open with an active premium subscription and a
-          grade entitlement. <Link href="/app/subscription">See plans</Link>.
+          <strong>No active plan.</strong> Published courses open with an active premium subscription.
+          <Link href="/app/subscription"> See plans</Link>.
         </div>
       )}
 

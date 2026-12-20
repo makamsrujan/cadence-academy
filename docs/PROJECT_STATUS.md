@@ -1,5 +1,45 @@
 # Project status — 19 December 2026
 
+## Subscription and revenue increment
+
+- Active premium membership now opens published courses across levels and instruments without a separate grade grant. Free accounts remain restricted to general practice; progress history is limited and detailed practice comparisons require premium. Content publication and resource rights checks remain independent.
+- Checkout remains disabled unless explicitly enabled and prices approved. It requires a published course and compares the configured price, currency, interval and test/live mode with the provider before creating a hosted session. A pending local row is created before the session; returning from checkout never grants access. The provider interface currently implements Stripe only.
+- Confirmed events are inserted idempotently in the same transaction as the subscription update; strictly older events are recorded without reversing newer state. Live/test event modes are checked, unknown keys fail closed, absent expiry dates do not grant access, and hiding a plan from new sales does not cancel existing paid periods. Cancellation opens the provider portal; only its confirmed event changes the local status.
+- The business dashboard, price changes and CSV export require an administrator matching `FOUNDER_USER_ID`. Reports call recurring amounts estimates and do not represent them as collected revenue; test and live records are not yet distinguished. No provider transaction ledger, refunds, tax, fee, settlement or AI-cost accounting is implemented.
+- Validation: 272 tests across 32 suites, typecheck and an isolated production build passed. The public pricing page was visually checked at 390px after restarting the development server; authenticated billing and founder screens were not browser-tested. Checkout tests use a simulated provider, and billing event tests use an in-memory database. They do not prove a real Stripe sandbox payment, customer portal, webhook delivery or Razorpay flow.
+- Same-timestamp event ordering, unmatched event reconciliation, concurrent checkout protection, resubscription, subscriptions with historical prices, grace periods, independent licence permissions, legal/tax review and authenticated mobile/browser validation remain outstanding. Do not enable production billing.
+- Configuration and remaining launch work are documented in [billing.md](billing.md); live billing remains disabled and no external service was activated.
+
+## Interactive teaching increment
+
+- Lesson pages now offer navigation through available objectives, original piano demonstrations, notes, guided practice, knowledge checks and review. Practice links retain a return link to the lesson. These are navigation aids; a full sequential mastery-assessed lesson engine is not yet implemented.
+- The practice page suggests an available exercise and a short sequence. For active subscribers, it can focus on a recurring issue detected in at least two of the last 20 saved attempts with sufficient confidence. It groups the same exercise and input source, does not infer unmeasured traits, and filters recommendations against current exercise access. This is a deterministic suggestion, not AI, a proficiency score or proof of mastery.
+- Tutor sessions are scoped to the current user and lesson; the latest messages are used in chronological order. External chat and server speech requests now require explicit `AI_TUTOR_ENABLED=true`, provider settings and existing access checks. Requests time out after 15 seconds. No provider was activated. Practice feedback for free users uses the deterministic engine instead of making an AI request.
+- Disabling classroom voice input in settings also disables its browser voice button. Server speech transcription separately enforces the setting. Browser recognition may use services controlled by the browser vendor. Successful tutor conversation messages are stored separately from optional topic memory; they do not automatically resume after a reload.
+- Validation: 252 automated tests across 27 suites passed, including repeat-observation filtering, subscription/access integration and unavailable provider handling. Afterward, the updated 10-test access integration suite also passed, including cross-lesson tutor session isolation. Typecheck and an isolated production build passed. The local browser reached sign-in but did not provide an authenticated classroom session for this increment; responsive layout, assistive technology and end-to-end interaction still need browser/device checks. No hardware or external AI provider was tested.
+- Still missing: a complete interactive mastery pathway, persistent adaptive proficiency model, reliable multi-instrument demonstrations and analysis, section loops and synchronised notation, provider budget monitoring, verified age/guardian controls, and comprehensive rights and security review. Do not present these as complete.
+
+## Curriculum and access milestone
+
+- Learners can select a starting instrument and grade without presenting a previous certificate. Selection does not create a subscription or guarantee that an instrument/grade combination has a published course; the catalogue combinations still need individual source checks.
+- A new original Piano Grade 1 F-major lesson, one-octave guided practice exercise, and printable worksheet are in the local database as drafts. Their source is the [Trinity piano syllabus](https://www.trinitycollege.com/resource?id=9079), from 2023, online edition February 2026, with a proposed reference to the Grade 1 technical-work page 100. The source record remains unverified, and the linked requirement remains unreviewed. Musical accuracy, edition, rights and educator review are required before publication. This is one topic, not a complete grade.
+- The seed script also defines an original four-question draft knowledge check. Its latest update has not yet been inserted into the local database; running `npm run db:seed-piano-draft` after stopping the development server will add it without publishing it. The script only targets the local PGlite database and does not overwrite existing records. The legacy reference importer is disabled because it could automatically verify sources and overwrite existing curriculum records.
+- Draft lessons link to course- and requirement-matched exercises and quizzes for authorised staff preview. Published lessons, exercises, quizzes and tutor grounding now enforce the relevant access checks. Tutor responses require reviewed, verified official grounding. Lesson progress records a learner's review, not musical mastery.
+- Library files and links require a valid rights record, including worldwide territory and a permitted use; resource downloads are allowed only when the record explicitly permits them. Metadata checks do not constitute legal review. Paid access and publication gates also apply to resource delivery.
+- Official source verification accepts only HTTPS Trinity domains; a person must still verify the source and its educational content. The existing imported catalogue has not been comprehensively verified against the current official syllabus, and no complete grade pathway is claimed.
+
+## Remaining work
+
+- Complete source and edition verification, educator and rights review, and substantially more original lessons, exercises, assessments and resources before publishing the Piano Grade 1 pathway. Verify instrument-specific grade availability and the inaccessible electronic keyboard syllabus independently.
+- Validate physical MIDI keyboard mapping and audio performance on real devices. Implement a meaningful mastery model; the current review and practice feedback do not establish mastery or predict examination results.
+- Audit remaining access paths, payment sandbox behaviour, and production privacy and security before deployment. No live payment or external deployment was performed.
+
+## Milestone validation
+
+- `npm test`: 244 tests passed across 25 suites before the final progress regression fix; the changed integration suite is checked separately afterward.
+- Browser preview exercised the draft lesson, linked guided exercise, note progression and feedback in a separate test database. This did not test a physical keyboard.
+- The local draft lesson, exercise and worksheet were seeded; the newer quiz seed was not run because automatic approval rejected the requested temporary-database seed action after its usage limit was reached.
+
 ## This milestone
 
 - General practice studio: explicit local-only live microphone monitor, monophonic YIN pitch/frequency/confidence display, simple stability/silence tracking and observed duration, configurable noise gate, and quiet-room gate calibration. These detections are not sent for scoring and do not store raw audio.

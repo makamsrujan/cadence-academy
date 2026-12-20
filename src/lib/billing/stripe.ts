@@ -17,7 +17,9 @@ export type BillingMode = "unconfigured" | "test" | "live";
 
 export function billingMode(secretKey = process.env.STRIPE_SECRET_KEY): BillingMode {
   if (!secretKey) return "unconfigured";
-  return secretKey.startsWith("sk_live_") ? "live" : "test";
+  if (secretKey.startsWith("sk_live_") || secretKey.startsWith("rk_live_")) return "live";
+  if (secretKey.startsWith("sk_test_") || secretKey.startsWith("rk_test_")) return "test";
+  return "unconfigured";
 }
 
 /**
@@ -36,6 +38,9 @@ export function checkoutBlockedReason(
   env: Record<string, string | undefined> = process.env,
   secretKey = process.env.STRIPE_SECRET_KEY,
 ): string | null {
+  if (env.BILLING_ENABLED !== "true") return "Checkout is disabled on this deployment.";
+  if (env.PUBLIC_PRICING_APPROVED !== "true") return "Checkout is unavailable until pricing is approved and displayed.";
+  if (billingMode(secretKey) === "unconfigured") return "The payment provider key has an unsupported format.";
   if (billingMode(secretKey) === "live" && !isLiveChargingAllowed(env, secretKey)) {
     return "Live payment keys are present but live charging is not authorised. Set BILLING_ALLOW_LIVE=true only after founder approval.";
   }
@@ -143,7 +148,8 @@ export type NormalizedSubscriptionEvent = {
   customerId: string | null;
   status: BillingStatus | null;
   currentPeriodEnd: Date | null;
-  cancelAtPeriodEnd: boolean;
+  cancelAtPeriodEnd: boolean | null;
+  createdAt: Date | null;
   priceId: string | null;
   userId: string | null;
 };
@@ -191,7 +197,8 @@ export function normalizeStripeEvent(event: StripeObject): NormalizedSubscriptio
     status,
     currentPeriodEnd:
       typeof periodEndSeconds === "number" ? new Date(periodEndSeconds * 1000) : null,
-    cancelAtPeriodEnd: Boolean(object.cancel_at_period_end),
+    cancelAtPeriodEnd: typeof object.cancel_at_period_end === "boolean" ? object.cancel_at_period_end : null,
+    createdAt: typeof event?.created === "number" && Number.isFinite(event.created) && Number.isFinite(new Date(event.created * 1000).getTime()) ? new Date(event.created * 1000) : null,
     priceId,
     userId:
       (object?.metadata?.userId as string | undefined) ??

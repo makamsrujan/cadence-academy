@@ -1,6 +1,10 @@
 import Link from "next/link";
+import { count, eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { courses } from "@/db/schema";
 import { startCheckoutAction, openBillingPortalAction, recordCancellationIntentAction } from "@/app/actions/billing";
-import { isBillingConfigured } from "@/lib/billing/stripe";
+import { checkoutBlockedReason, isBillingConfigured } from "@/lib/billing/stripe";
+import { isSubscriptionActive } from "@/lib/access";
 import { getAccessContext } from "@/server/access";
 import { getSubscriptionForUser, listSubscriptionEvents } from "@/server/billing";
 import { listPublishedPlans } from "@/server/catalogue";
@@ -26,18 +30,20 @@ export default async function SubscriptionPage({
   const user = await requireUser("/app/subscription");
   const messages = await searchParams;
 
-  const [ctx, subscription, plans] = await Promise.all([
+  const db = await getDb();
+  const [ctx, subscription, plans, courseCounts] = await Promise.all([
     getAccessContext(user),
     getSubscriptionForUser(user.id),
     listPublishedPlans(),
+    db.select({ count: count() }).from(courses).where(eq(courses.status, "published")),
   ]);
 
   const events = subscription ? await listSubscriptionEvents(subscription.id) : [];
-  const billingReady = isBillingConfigured();
-  const active = ctx.subscription
-    ? ["active", "trialing"].includes(ctx.subscription.status) &&
-      (!ctx.subscription.currentPeriodEnd || ctx.subscription.currentPeriodEnd > new Date())
-    : false;
+  const portalReady = isBillingConfigured();
+  const publishedCourses = courseCounts[0]?.count ?? 0;
+  const checkoutEnabled = portalReady && !checkoutBlockedReason() && publishedCourses > 0;
+  const billingReady = checkoutEnabled && !subscription?.providerSubscriptionId;
+  const active = isSubscriptionActive(ctx.subscription, ctx.now);
 
   return (
     <>
@@ -49,6 +55,11 @@ export default async function SubscriptionPage({
         <span className={`badge ${active ? "ok" : "warn"}`}>
           {subscription ? (STATUS_COPY[subscription.status] ?? subscription.status) : "No plan"}
         </span>
+      </div>
+      <div className="notice" style={{ marginBottom: "1.25rem" }}>
+        <strong>{publishedCourses} published {publishedCourses === 1 ? "course" : "courses"} currently available.</strong>{" "}
+        <Link href="/app/courses">View available courses</Link>. Tutor and licensed resources depend on review and configuration.
+        {publishedCourses === 0 && " Checkout remains unavailable until a course is published."}
       </div>
 
       {messages.error && (
@@ -70,12 +81,12 @@ export default async function SubscriptionPage({
       )}
       {messages.cancel === "requested" && (
         <div className="card flat" style={{ marginBottom: "1rem" }}>
-          Cancellation noted. The provider remains the source of truth, so the status updates when its
-          webhook confirms the change.
+          Manage cancellation with the payment provider. Your subscription status changes only after
+          the provider confirms it.
         </div>
       )}
 
-      {!billingReady && (
+      {!checkoutEnabled && (
         <div className="notice" style={{ marginBottom: "1.25rem" }}>
           <strong>Payments are not enabled on this deployment.</strong> No checkout session can be
           created, no card is collected, and no entitlement is granted by this screen. Everything below
@@ -128,18 +139,18 @@ export default async function SubscriptionPage({
               </dl>
 
               <div className="row" style={{ gap: "0.5rem", marginTop: "0.9rem", flexWrap: "wrap" }}>
-                {billingReady && (
+                {portalReady && (
                   <form action={openBillingPortalAction}>
                     <button className="btn small" type="submit">
                       Manage payment method
                     </button>
                   </form>
                 )}
-                {!subscription.cancelAtPeriodEnd && active && (
+                {!subscription.cancelAtPeriodEnd && active && portalReady && (
                   <form action={recordCancellationIntentAction}>
                     <input type="hidden" name="subscriptionId" value={subscription.id} />
                     <button className="btn small ghost" type="submit">
-                      Cancel at period end
+                      Manage cancellation
                     </button>
                   </form>
                 )}
@@ -193,7 +204,7 @@ export default async function SubscriptionPage({
                   {process.env.PUBLIC_PRICING_APPROVED === "true" ? (plan.description ?? `Billed ${plan.interval === "year" ? "annually" : "monthly"}.`) : "Subscription pricing and eligible content are being prepared."}
                 </p>
                 <button className="btn small" type="submit" disabled={!billingReady}>
-                  {billingReady ? "Choose this plan" : "Payments not configured"}
+                  {billingReady ? "Choose this plan" : subscription?.providerSubscriptionId ? "Manage existing subscription" : "Checkout unavailable"}
                 </button>
               </form>
             ))}

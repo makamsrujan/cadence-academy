@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { isSpeechConfigured, SpeechNotConfiguredError, transcribeAudio } from "@/lib/ai/speech";
 import { rateLimit } from "@/lib/rate-limit";
 import { getCurrentUser } from "@/server/session";
+import { getAccessContext } from "@/server/access";
+import { isSubscriptionActive } from "@/lib/access";
 import { getDb } from "@/db/client";
 import { studentProfiles } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -14,6 +16,8 @@ const MAX_BYTES = 8 * 1024 * 1024;
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Sign in to use voice input." }, { status: 401 });
+  const access = await getAccessContext(user);
+  if (!isSubscriptionActive(access.subscription)) return NextResponse.json({ error: "An active subscription is required for tutor voice services." }, { status: 403 });
 
   const db = await getDb();
   const [profile] = await db

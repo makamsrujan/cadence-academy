@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { isSpeechConfigured, SpeechNotConfiguredError, synthesizeSpeech } from "@/lib/ai/speech";
 import { rateLimit } from "@/lib/rate-limit";
 import { getCurrentUser } from "@/server/session";
+import { getAccessContext } from "@/server/access";
+import { isSubscriptionActive } from "@/lib/access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +11,8 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Sign in to hear the tutor." }, { status: 401 });
+  const access = await getAccessContext(user);
+  if (!isSubscriptionActive(access.subscription)) return NextResponse.json({ error: "An active subscription is required for tutor voice services." }, { status: 403 });
 
   if (!isSpeechConfigured()) {
     return NextResponse.json(

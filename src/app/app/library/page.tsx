@@ -3,11 +3,16 @@ import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { contentLicenses, resources } from "@/db/schema";
 import { requireUser } from "@/server/session";
+import { getAccessContext } from "@/server/access";
+import { isSubscriptionActive } from "@/lib/access";
+import { isSafeExternalResource, permitsResource } from "@/lib/resource-rights";
 
 export const dynamic = "force-dynamic";
 
 export default async function LibraryPage() {
-  await requireUser("/app/library");
+  const user = await requireUser("/app/library");
+  const access = await getAccessContext(user);
+  if (!isSubscriptionActive(access.subscription)) return <div className="card"><h1>Resource library</h1><p>An active subscription is required to access the educational library.</p><Link href="/app/subscription" className="btn">View plans</Link></div>;
   const db = await getDb();
 
   const rows = await db
@@ -21,6 +26,11 @@ export default async function LibraryPage() {
       downloadAllowed: contentLicenses.downloadAllowed,
       licenceType: contentLicenses.licenceType,
       rightsHolder: contentLicenses.rightsHolder,
+      territory: contentLicenses.territory,
+      validFrom: contentLicenses.validFrom,
+      validTo: contentLicenses.validTo,
+      terms: contentLicenses.terms,
+      evidenceUrl: contentLicenses.evidenceUrl,
     })
     .from(resources)
     .leftJoin(contentLicenses, eq(contentLicenses.id, resources.licenseId))
@@ -28,6 +38,7 @@ export default async function LibraryPage() {
     .orderBy(desc(resources.createdAt))
     .limit(100);
 
+  const permitted = rows.filter((row) => permitsResource(row, row.externalUrl ? "link" : "view") && (!row.externalUrl || isSafeExternalResource(row.externalUrl)));
   return (
     <>
       <div className="page-head">
@@ -44,7 +55,7 @@ export default async function LibraryPage() {
         allow it.
       </div>
 
-      {rows.length === 0 ? (
+      {permitted.length === 0 ? (
         <div className="card flat">
           <h3>No approved resources yet</h3>
           <p className="small muted" style={{ maxWidth: "62ch", marginBottom: 0 }}>
@@ -63,7 +74,7 @@ export default async function LibraryPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {permitted.map((row) => (
               <tr key={row.id}>
                 <td>
                   <strong>{row.title}</strong>

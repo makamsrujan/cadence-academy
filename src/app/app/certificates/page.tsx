@@ -69,14 +69,13 @@ export default async function CertificatesPage({
           <div className="eyebrow">Grade access</div>
           <h1 style={{ fontSize: "2.1rem", marginTop: "0.3rem" }}>Certificates</h1>
         </div>
-        <span className="badge">Our policy, not a Trinity requirement</span>
+        <span className="badge">Optional</span>
       </div>
 
       <div className="notice" style={{ marginBottom: "1.5rem" }}>
-        <strong>How grade unlocking works here.</strong> Take your official examination outside this
-        platform, then upload the certificate. A reviewer verifies it and unlocks the appropriate
-        level. Trinity does not require you to complete a previous grade to enter an exam - this gate
-        is our own teaching and verification policy.
+        <strong>Certificates are optional.</strong> Choose a starting level in your pathway without
+        uploading a previous certificate. A certificate submitted here is reviewed by staff and does
+        not replace an eligible paid subscription or confirm examination eligibility.
       </div>
 
       {error && <div className="alert" role="alert">{error}</div>}
@@ -88,8 +87,7 @@ export default async function CertificatesPage({
           <h2 style={{ fontSize: "1.3rem" }}>Your submissions</h2>
           {unique.length === 0 ? (
             <p className="small muted">
-              No certificates uploaded yet. If you already hold a higher grade, upload it and we will
-              place you at that level.
+              No certificates uploaded yet. You can select a starting level without one.
             </p>
           ) : (
             <div className="stack" style={{ marginTop: "0.75rem" }}>

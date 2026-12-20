@@ -6,11 +6,14 @@ import { contentLicenses, resources, resourceLinks } from "@/db/schema";
 import { isSubscriptionActive } from "@/lib/access";
 import { getAccessContext } from "@/server/access";
 import { requireUser } from "@/server/session";
+import { isSafeExternalResource, permitsResource } from "@/lib/resource-rights";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResourceViewerPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser("/app/library");
+  const ctx = await getAccessContext(user);
+  if (!isSubscriptionActive(ctx.subscription)) return <div className="card"><h1>Resource library</h1><p>An active subscription is required to access this resource.</p><Link href="/app/subscription" className="btn">View plans</Link></div>;
   const { id } = await params;
   const db = await getDb();
 
@@ -29,21 +32,24 @@ export default async function ResourceViewerPage({ params }: { params: Promise<{
       downloadAllowed: contentLicenses.downloadAllowed,
       requiresAttribution: contentLicenses.requiresAttribution,
       terms: contentLicenses.terms,
+      territory: contentLicenses.territory,
+      validFrom: contentLicenses.validFrom,
+      validTo: contentLicenses.validTo,
+      evidenceUrl: contentLicenses.evidenceUrl,
     })
     .from(resources)
     .leftJoin(contentLicenses, eq(contentLicenses.id, resources.licenseId))
     .where(eq(resources.id, id))
     .limit(1);
 
-  if (!row || row.status !== "published") notFound();
+  if (!row || row.status !== "published" || !permitsResource(row, row.externalUrl ? "link" : "view") || (row.externalUrl && !isSafeExternalResource(row.externalUrl))) notFound();
 
   const links = await db
     .select({ targetType: resourceLinks.targetType, targetId: resourceLinks.targetId })
     .from(resourceLinks)
     .where(eq(resourceLinks.resourceId, row.id));
 
-  const ctx = await getAccessContext(user);
-  const subscribed = isSubscriptionActive(ctx.subscription);
+  const subscribed = true;
 
   return (
     <>
@@ -54,7 +60,7 @@ export default async function ResourceViewerPage({ params }: { params: Promise<{
             {row.title}
           </h1>
         </div>
-        {row.downloadAllowed ? <span className="badge ok">Download permitted</span> : <span className="badge">View only</span>}
+        {permitsResource(row, "download") ? <span className="badge ok">Download permitted</span> : <span className="badge">View only</span>}
       </div>
 
       <p className="small muted">
@@ -133,7 +139,7 @@ export default async function ResourceViewerPage({ params }: { params: Promise<{
               </div>
             )}
           </dl>
-          {row.downloadAllowed && subscribed && (
+          {permitsResource(row, "download") && subscribed && !row.externalUrl && (
             <a
               className="btn small ghost"
               style={{ marginTop: "0.75rem", display: "inline-block" }}

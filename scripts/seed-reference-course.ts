@@ -500,8 +500,8 @@ async function main() {
   await closeDb();
 }
 
-main().catch(async (error) => {
-  console.error(error);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
-});
+// This legacy importer overwrites curriculum and self-verifies sources. Keep
+// its implementation for a future rewrite, but never call it as it stands.
+void main;
+console.error("The legacy reference-course importer is disabled pending a non-destructive, reviewer-controlled rewrite. Use db:seed-piano-draft for the original draft lesson.");
+process.exitCode = 1;

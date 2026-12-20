@@ -14,37 +14,59 @@ export type ApplyResult =
  */
 export async function applySubscriptionEvent(event: NormalizedSubscriptionEvent): Promise<ApplyResult> {
   const db = await getDb();
+  if (!event.eventId || !event.createdAt) return { applied: false, reason: "provider event is missing its identifier or creation time" };
 
+  return db.transaction(async (tx) => {
   let subscriptionRow =
     event.providerSubscriptionId !== null
       ? (
-          await db
+          await tx
             .select()
             .from(subscriptions)
             .where(eq(subscriptions.providerSubscriptionId, event.providerSubscriptionId))
-            .limit(1)
+            .limit(1).for("update")
         )[0]
       : undefined;
 
   if (!subscriptionRow && event.userId) {
-    const [latest] = await db
+    const [latest] = await tx
       .select()
       .from(subscriptions)
       .where(eq(subscriptions.userId, event.userId))
       .orderBy(desc(subscriptions.createdAt))
-      .limit(1);
+      .limit(1).for("update");
     subscriptionRow = latest;
   }
 
   if (!subscriptionRow) {
     return { applied: false, reason: "no local subscription matched the provider event" };
   }
+  if (event.providerSubscriptionId && subscriptionRow.providerSubscriptionId && event.providerSubscriptionId !== subscriptionRow.providerSubscriptionId) {
+    return { applied: false, reason: "provider subscription does not match the local subscription" };
+  }
+  if (event.userId && event.userId !== subscriptionRow.userId) return { applied: false, reason: "provider customer does not match the local account" };
 
   const plan = event.priceId
     ? (
-        await db.select().from(plans).where(eq(plans.providerPriceId, event.priceId)).limit(1)
+        await tx.select().from(plans).where(eq(plans.providerPriceId, event.priceId)).limit(1)
       )[0]
     : undefined;
+
+  const previous = await tx.select({ payload: subscriptionEvents.payload }).from(subscriptionEvents)
+    .where(eq(subscriptionEvents.subscriptionId, subscriptionRow.id));
+  const lastCreated = previous.reduce((latest: number, row: { payload: Record<string, unknown> | null }) => {
+    const timestamp = typeof row.payload?.providerCreatedAt === "string" ? Date.parse(row.payload.providerCreatedAt) : NaN;
+    return Number.isFinite(timestamp) ? Math.max(latest, timestamp) : latest;
+  }, 0);
+  const stale = event.createdAt!.getTime() < lastCreated;
+  const [inserted] = await tx.insert(subscriptionEvents).values({
+    subscriptionId: subscriptionRow.id,
+    providerEventId: event.eventId,
+    type: event.eventType || "unknown",
+    payload: { status: event.status, priceId: event.priceId, currentPeriodEnd: event.currentPeriodEnd?.toISOString() ?? null, providerCreatedAt: event.createdAt!.toISOString(), stale },
+  }).onConflictDoNothing().returning({ id: subscriptionEvents.id });
+  if (!inserted) return { applied: false, reason: "duplicate provider event" } as ApplyResult;
+  if (stale) return { applied: false, reason: "older provider event recorded without changing access" } as ApplyResult;
 
   const patch: Partial<typeof subscriptions.$inferInsert> = { updatedAt: new Date() };
   if (event.status) patch.status = event.status;
@@ -54,23 +76,9 @@ export async function applySubscriptionEvent(event: NormalizedSubscriptionEvent)
   if (typeof event.cancelAtPeriodEnd === "boolean") patch.cancelAtPeriodEnd = event.cancelAtPeriodEnd;
   if (plan) patch.planId = plan.id;
 
-  await db.update(subscriptions).set(patch).where(eq(subscriptions.id, subscriptionRow.id));
+  await tx.update(subscriptions).set(patch).where(eq(subscriptions.id, subscriptionRow.id));
 
-  await db
-    .insert(subscriptionEvents)
-    .values({
-      subscriptionId: subscriptionRow.id,
-      providerEventId: event.eventId || `unknown-${Date.now()}`,
-      type: event.eventType || "unknown",
-      payload: {
-        status: event.status,
-        priceId: event.priceId,
-        currentPeriodEnd: event.currentPeriodEnd?.toISOString() ?? null,
-      },
-    })
-    .onConflictDoNothing();
-
-  await db.insert(auditLogs).values({
+  await tx.insert(auditLogs).values({
     actorLabel: "billing_webhook",
     action: `subscription.${event.status ?? "event"}`,
     targetType: "subscription",
@@ -83,6 +91,7 @@ export async function applySubscriptionEvent(event: NormalizedSubscriptionEvent)
     subscriptionId: subscriptionRow.id,
     status: event.status ?? subscriptionRow.status,
   };
+  });
 }
 
 export async function getSubscriptionForUser(userId: string) {
@@ -95,6 +104,7 @@ export async function getSubscriptionForUser(userId: string) {
       currentPeriodEnd: subscriptions.currentPeriodEnd,
       cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd,
       provider: subscriptions.provider,
+      providerSubscriptionId: subscriptions.providerSubscriptionId,
       planName: plans.name,
       planCode: plans.code,
       planAmount: plans.amountCents,

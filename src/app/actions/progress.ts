@@ -6,6 +6,20 @@ import { auditLogs, lessonNotes, lessonBookmarks, progressRecords, tutorMemories
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/server/session";
+import { getLessonContext } from "@/server/catalogue";
+import { getAccessContext } from "@/server/access";
+import { evaluateLessonAccess } from "@/lib/access";
+
+async function accessibleLesson(user: Awaited<ReturnType<typeof requireUser>>, lessonId: string) {
+  const context = await getLessonContext(lessonId);
+  if (!context) return null;
+  const course = context.course;
+  const decision = evaluateLessonAccess(await getAccessContext(user), {
+    id: course.id, familyId: course.familyId, instrumentId: course.instrumentId,
+    levelId: course.levelId, status: course.status,
+  }, context.lesson.status);
+  return decision.allowed ? context : null;
+}
 
 export async function markLessonAction(formData: FormData) {
   const user = await requireUser();
@@ -13,7 +27,9 @@ export async function markLessonAction(formData: FormData) {
   const courseId = String(formData.get("courseId") ?? "");
   const lessonId = String(formData.get("lessonId") ?? "");
   const percent = Math.min(100, Math.max(0, Number(formData.get("percent") ?? 100)));
-  if (!courseId || !lessonId) return;
+  if (!courseId || !lessonId || !Number.isFinite(percent)) return;
+  const lessonContext = await accessibleLesson(user, lessonId);
+  if (!lessonContext || lessonContext.course.id !== courseId) return;
 
   const state = percent >= 100 ? "completed" : percent > 0 ? "in_progress" : "not_started";
 
@@ -31,7 +47,7 @@ export async function saveNoteAction(formData: FormData) {
   const db = await getDb();
   const lessonId = String(formData.get("lessonId") ?? "");
   const body = String(formData.get("body") ?? "").slice(0, 8000);
-  if (!lessonId) return;
+  if (!lessonId || !(await accessibleLesson(user, lessonId))) return;
 
   if (body.trim().length === 0) {
     await db.delete(lessonNotes).where(and(eq(lessonNotes.userId, user.id), eq(lessonNotes.lessonId, lessonId)));
@@ -52,7 +68,7 @@ export async function toggleBookmarkAction(formData: FormData) {
   const db = await getDb();
   const lessonId = String(formData.get("lessonId") ?? "");
   const intent = String(formData.get("intent") ?? "add");
-  if (!lessonId) return;
+  if (!lessonId || !(await accessibleLesson(user, lessonId))) return;
 
   if (intent === "remove") {
     await db.delete(lessonBookmarks).where(and(eq(lessonBookmarks.userId, user.id), eq(lessonBookmarks.lessonId, lessonId)));
