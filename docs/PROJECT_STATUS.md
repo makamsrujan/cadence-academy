@@ -1,9 +1,14 @@
 # Project status — 19 December 2026
 
-## Render preview preparation
+## Keyboard controls increment — 22 December 2026
+
+- The practice studio labels the computer keyboard's physical QWERTY positions with their current notes and allows octave selection from C0–C1 through C8–C9. Octave changes are blocked while a note is held; modifier shortcuts are ignored. Losing pointer capture releases an on-screen note, and Clear resets the pedal indicator.
+- Validation: 285 tests across 36 suites, typecheck and an isolated production build passed. In an isolated browser and database, A captured C4/MIDI 60, and after shifting up an octave W captured C-sharp 5/MIDI 73. The deployed preview required sign-in and physical MIDI hardware was not tested; this does not establish hardware compatibility or latency.
+
+## Render preview deployment — 22 December 2026
 
 - A free-tier Blueprint defines a separate Node service and Postgres database, with billing, paid AI and certificate uploads disabled. The preview uses a fresh database and seeds only three original general-practice exercises; it does not transfer local accounts or draft curriculum and does not create verified syllabus claims. The free database expires after 30 days and has no backups.
-- Preview deployment requires a successful Render provision and live verification; this document does not itself claim the service is deployed. Configuration is in [render-preview.md](render-preview.md).
+- Render successfully deployed commit `2a7e7d8` at https://cadence-academy-preview.onrender.com. The production build, database migrations and preview seed completed; the live homepage and unavailable-catalogue notice were checked in a browser. The free database expires on 21 January 2027 and has no backups. Free web instances spin down after inactivity. Physical MIDI hardware and authenticated preview flows were not tested during deployment. Configuration is in [render-preview.md](render-preview.md).
 
 ## Founder operations increment
 

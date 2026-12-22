@@ -5,6 +5,7 @@ import { decodeLiveMidi } from "@/lib/music/live-midi";
 import { LivePitchMonitor } from "@/components/live-pitch-monitor";
 import { PracticeTransport } from "@/components/practice-transport";
 import { advanceGuided, groupGuidedNotes, startGuided, type GuidedGroup, type GuidedState } from "@/lib/music/guided";
+import { COMPUTER_KEYS, computerKeyPitch } from "@/lib/music/computer-keyboard";
 
 type NoteEvent = { pitch: number; startMs: number; durationMs: number; velocity?: number };
 
@@ -34,10 +35,6 @@ type Analysis = {
   metrics: Record<string, number>;
   issues: Issue[];
   profile: string;
-};
-
-const KEYBOARD_MAP: Record<string, number> = {
-  a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72,
 };
 
 function noteName(pitch: number) {
@@ -120,6 +117,7 @@ export function PracticeStudio({ exercises, initialExerciseId }: { exercises: Ex
   const [activePitches, setActivePitches] = useState<number[]>([]);
   const [lastPitch, setLastPitch] = useState<number | null>(null);
   const [followKeys, setFollowKeys] = useState(true);
+  const [keyboardOctave, setKeyboardOctave] = useState(4);
   const [sustainOn, setSustainOn] = useState(false);
   const [guided, setGuided] = useState(false);
   const [guide, setGuide] = useState<GuidedState>({ index: 0, remaining: [], wrong: null });
@@ -471,8 +469,7 @@ export function PracticeStudio({ exercises, initialExerciseId }: { exercises: Ex
             <>
               <p className="small muted">
                 Connect a MIDI instrument and play. No MIDI hardware? Use the computer keyboard
-                mapping: A W S E D F T G Y H U J K (C4 to C5). Timing is measured from your first
-                note.
+                mapping shown below. Timing is measured from your first note.
               </p>
               <div className="row">
                 <button type="button" className="btn small" onClick={connectMidi}>
@@ -489,6 +486,8 @@ export function PracticeStudio({ exercises, initialExerciseId }: { exercises: Ex
                     openNotes.current.clear();
                     setActivePitches([]);
                     pedals.current = [];
+                    pedalChannels.current.clear();
+                    setSustainOn(false);
                     startRef.current = 0;
                     setAnalysis(null);
                     setStatus("Cleared. Play when ready.");
@@ -533,6 +532,7 @@ export function PracticeStudio({ exercises, initialExerciseId }: { exercises: Ex
                         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); registerNoteOn(value, `screen:${value}`); }}
                         onPointerUp={() => registerNoteOff(`screen:${value}`)}
                         onPointerCancel={() => registerNoteOff(`screen:${value}`)}
+                        onLostPointerCapture={() => registerNoteOff(`screen:${value}`)}
                         onKeyDown={(event) => { if ((event.key === " " || event.key === "Enter") && !event.repeat) { event.preventDefault(); registerNoteOn(value, `screen:${value}`); } }}
                         onKeyUp={(event) => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); registerNoteOff(`screen:${value}`); } }}>
                         {!isBlack && value % 12 === 0 ? noteName(value) : ""}
@@ -544,26 +544,34 @@ export function PracticeStudio({ exercises, initialExerciseId }: { exercises: Ex
               </div>
               <div className="live-piano-footer"><span>{lastPitch === null ? "Play a key to begin" : `Last note: ${noteName(lastPitch)} · MIDI ${lastPitch}`}</span><span>Sustain pedal: {sustainOn ? "on" : "off"}</span></div>
               <p className="small muted">The display shows held keys. Virtual keys use a synthesised tone; MIDI notes and pedal are captured for this attempt, but pedal use is not graded.</p>
+              <div className="row" aria-label="Computer keyboard octave">
+                <button type="button" className="btn small ghost" disabled={keyboardOctave === 0 || activePitches.length > 0} onClick={() => setKeyboardOctave((octave) => octave - 1)}>Lower octave</button>
+                <span className="small" aria-live="polite">Computer keys: C{keyboardOctave} to C{keyboardOctave + 1}</span>
+                <button type="button" className="btn small ghost" disabled={keyboardOctave === 8 || activePitches.length > 0} onClick={() => setKeyboardOctave((octave) => octave + 1)}>Higher octave</button>
+              </div>
               <div
                 className="card flat"
                 tabIndex={0}
                 aria-label="Computer keyboard input. Focus here and press keys A to K."
                 onBlur={() => { for (const id of openNotes.current.keys()) if (id.startsWith("computer:")) registerNoteOff(id); }}
                 onKeyDown={(event) => {
-                  const pitch = KEYBOARD_MAP[event.key.toLowerCase()];
-                  if (pitch === undefined || event.repeat) return;
+                  const pitch = computerKeyPitch(event.code, keyboardOctave);
+                  if (pitch === null || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
                   event.preventDefault();
                   registerNoteOn(pitch, `computer:${pitch}`);
                 }}
                 onKeyUp={(event) => {
-                  const pitch = KEYBOARD_MAP[event.key.toLowerCase()];
-                  if (pitch === undefined) return;
+                  const pitch = computerKeyPitch(event.code, keyboardOctave);
+                  if (pitch === null) return;
                   event.preventDefault();
                   registerNoteOff(`computer:${pitch}`);
                 }}
                 style={{ marginTop: "0.75rem", padding: "1rem", textAlign: "center" }}
               >
-                <span className="small muted">Focus here, then play with the computer keyboard</span>
+                <span className="small muted">Focus here, then play the physical QWERTY key positions:</span>
+                <div className="small" style={{ marginTop: ".5rem", lineHeight: 1.8 }}>
+                  {COMPUTER_KEYS.map(([code, label]) => <span key={code} style={{ display: "inline-block", margin: "0 .3rem" }}><strong>{label}</strong> {noteName(computerKeyPitch(code, keyboardOctave)!)}</span>)}
+                </div>
               </div>
               {activePitches.length > 0 && <p className="small muted">Release all keys before analysing the attempt.</p>}
               <button
